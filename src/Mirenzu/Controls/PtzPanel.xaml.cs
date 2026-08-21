@@ -64,15 +64,15 @@ namespace Mirenzu.Controls
         {
             button.PreviewMouseLeftButtonDown += (s, e) =>
             {
-                if (_camera == null) return;
+                if (_camera == null || _locked) return;
                 _continuousActive = false;
-                _startContinuous = () => _ptz.StartContinuous(_camera.FQID, pan, tilt, zoom);
+                _startContinuous = () => _ptz.StartContinuous(_camera.FQID, pan, tilt, zoom, _speed);
                 _holdTimer.Start();
                 button.CaptureMouse();
             };
             button.PreviewMouseLeftButtonUp += (s, e) =>
             {
-                if (_camera == null) return;
+                if (_camera == null || _locked) return;
                 button.ReleaseMouseCapture();
                 _holdTimer.Stop();
                 if (_continuousActive)
@@ -100,9 +100,27 @@ namespace Mirenzu.Controls
             };
         }
 
+        private double _speed = 0.6;
+        private bool _locked;
+
+        private void SpeedChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            _speed = e.NewValue;
+            if (_speedLabel != null)
+                _speedLabel.Text = (int)Math.Round(_speed * 100) + "%";
+        }
+
+        private void LockChanged(object sender, RoutedEventArgs e)
+        {
+            _locked = _lockToggle.IsChecked == true;
+            _pad.IsEnabled = !_locked;
+            _zoomRow.IsEnabled = !_locked;
+            _presetsCombo.IsEnabled = !_locked;
+        }
+
         private void PresetSelected(object sender, SelectionChangedEventArgs e)
         {
-            if (_updatingPresets || _camera == null) return;
+            if (_updatingPresets || _camera == null || _locked) return;
             if (_presetsCombo.SelectedItem is Item preset)
                 Safe(() => _ptz.ActivatePreset(preset));
         }
