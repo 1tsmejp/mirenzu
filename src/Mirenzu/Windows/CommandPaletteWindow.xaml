@@ -1,0 +1,36 @@
+<Window x:Class="Mirenzu.Windows.CommandPaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="560" MaxHeight="420" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner"
+        Deactivated="OnDeactivated" PreviewKeyDown="OnKeyDown">
+    <Border Background="{StaticResource ElevatedBrush}" BorderBrush="{StaticResource LineBrush}"
+            BorderThickness="1" CornerRadius="10">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.5"/>
+        </Border.Effect>
+        <DockPanel Margin="10">
+            <TextBox x:Name="_queryBox" DockPanel.Dock="Top" FontSize="15" Padding="10,8"
+                     BorderThickness="0" Background="Transparent"
+                     TextChanged="QueryChanged"/>
+            <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource LineBrush}" Margin="0,6"/>
+            <ListBox x:Name="_resultsList" MaxHeight="300" MouseLeftButtonUp="ResultClicked">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <TextBlock Text="{Binding Badge}" Style="{StaticResource DimText}" FontSize="10.5"
+                                       DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Icon}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Label}" FontSize="13.5" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Detail}" Style="{StaticResource DimText}" FontSize="11.5"
+                                           Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</Window>

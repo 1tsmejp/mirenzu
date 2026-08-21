@@ -1,0 +1,83 @@
+<UserControl x:Class="Mirenzu.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer Background="{StaticResource BgBrush}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,18" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" FontSize="22" FontWeight="Bold" Margin="0,0,0,16"/>
+
+            <!-- Sites -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="Sites" FontSize="15" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="Add site" Style="{StaticResource AccentButton}" Padding="10,4" Click="AddSiteClicked"/>
+                            <Button Content="Remove selected" Margin="8,0,0,0" Padding="10,4" Click="RemoveSiteClicked"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <ListBox x:Name="_sitesList" Margin="0,10,0,0" MaxHeight="220">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Style="{StaticResource StatusDot}" Fill="{Binding StatusBrush}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="{Binding Name}"/>
+                                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource RedBrush}" FontSize="11.5" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <!-- Behavior -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Behavior" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Tile camera rotation (seconds)" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <ComboBox x:Name="_tileInterval" Grid.Column="1" Width="110" HorizontalAlignment="Left" Margin="0,0,0,8" SelectionChanged="SettingChanged"/>
+
+                        <TextBlock Text="View cycle interval (seconds)" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <ComboBox x:Name="_viewInterval" Grid.Row="1" Grid.Column="1" Width="110" HorizontalAlignment="Left" Margin="0,0,0,8" SelectionChanged="SettingChanged"/>
+
+                        <TextBlock Text="Load view on startup" Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <ComboBox x:Name="_startupView" Grid.Row="2" Grid.Column="1" Width="220" HorizontalAlignment="Left" Margin="0,0,0,8" SelectionChanged="SettingChanged"/>
+
+                        <TextBlock Text="Show motion events in activity feed" Grid.Row="3" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="_motionCheck" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Saved views management -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock Text="Saved views" FontSize="15" FontWeight="SemiBold"/>
+                        <Button Content="Delete selected" HorizontalAlignment="Right" Padding="10,4" Click="DeleteViewClicked"/>
+                    </DockPanel>
+                    <ListBox x:Name="_viewsList" Margin="0,10,0,0" MaxHeight="180" DisplayMemberPath="Name"/>
+                </StackPanel>
+            </Border>
+
+            <!-- About -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="MIRENZU" FontSize="15" FontWeight="Bold"/>
+                    <TextBlock x:Name="_versionText" Style="{StaticResource DimText}" Margin="0,4,0,0"/>
+                    <TextBlock Text="Multi-site XProtect viewer built on the Milestone MIP SDK."
+                               Style="{StaticResource DimText}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

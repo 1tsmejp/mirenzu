@@ -1,0 +1,25 @@
+<UserControl x:Class="Mirenzu.Views.PlaybackView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Mirenzu.Controls">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,7">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Grid" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ToggleButton x:Name="_g1" Content="1&#215;1" Click="GridPresetClicked" Tag="1,1" Margin="0,0,4,0" Padding="8,4" IsChecked="True"/>
+                <ToggleButton x:Name="_g2" Content="2&#215;2" Click="GridPresetClicked" Tag="2,2" Margin="0,0,4,0" Padding="8,4"/>
+                <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3,3" Margin="0,0,4,0" Padding="8,4"/>
+                <TextBlock Text="Timeline bands show recordings for the selected tile"
+                           Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="16,0,0,0" FontSize="11"/>
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+            <controls:PlaybackBar x:Name="_playbackBar"/>
+        </Border>
+
+        <controls:CameraGridControl x:Name="_grid"/>
+    </DockPanel>
+</UserControl>

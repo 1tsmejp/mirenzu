@@ -1,72 +1,78 @@
-# MultiSite Viewer
+# MIRENZU
 
-Standalone Windows client for viewing cameras from multiple Milestone XProtect
-sites (including Milestone Federated Architecture hierarchies) in one interface.
-Built on the Milestone MIP SDK (`MilestoneSystems.VideoOS.Platform.SDK` 26.1.2),
-modeled on Milestone's official `MultiSiteViewer` component sample and extended
-with a camera grid, playback, PTZ control, and persisted site profiles.
+Standalone Windows client for viewing and monitoring cameras across multiple
+Milestone XProtect sites (including Milestone Federated Architecture) in one
+Linear-inspired dark interface. Built on the Milestone MIP SDK
+(`MilestoneSystems.VideoOS.Platform.SDK` 26.1.2).
 
 ## Features
 
-- **Multiple sites** — add any number of XProtect systems by address + credentials.
-  Auth: Windows/AD (Negotiate), XProtect basic user, or the current Windows user.
-- **Federated sites** — per site, choose: this site only, children loaded by the
-  SDK, or children logged in individually by the app.
-- **Camera grid** — 1x1 / 2x2 / 3x3 live view; click a tile to add or replace a
-  camera via a picker that spans all connected sites.
-- **Playback** — a shared playback controller drives all tiles in sync: play
-  forward/reverse (repeated clicks double the speed), stop, and a timeline
-  slider over a selectable window (1h / 6h / 24h / 7d) — drag to jump in time.
-- **PTZ** — panel appears when the selected tile's camera is PTZ-capable.
-  Hold a direction/zoom button for continuous movement, short-click for a single
-  step; presets listed in a dropdown.
-- **Saved sites** — profiles persist to `%APPDATA%\MultiSiteViewer\sites.json`
-  with passwords encrypted via Windows DPAPI (current-user scope — the file is
-  useless to other accounts/machines). Sites auto-reconnect at launch; an
-  unreachable site shows a failed status in the tree without blocking the rest.
+- **Live** — camera wall with preset (1x1–4x4) and custom R×C grids; click a
+  tile to pick a camera from any connected site; double-click (or `F`) to
+  maximize a tile, `Esc` to restore; per-tile camera rotation (add multiple
+  cameras to one tile with the hover **+** button); saveable named layouts
+  ("Views") loadable from the sidebar; automatic view cycling ("Cycle views").
+- **Playback** — independent grid driven by a shared playback controller (all
+  tiles scrub in sync, live tab unaffected): forward/reverse with speed
+  doubling, stop, timeline scrub over a 1h–7d window, and green recording bands
+  on the timeline for the selected tile's camera.
+- **Monitor** — real-time health via each site's Event Server (port 22333):
+  stat cards (sites, cameras, warnings, offline), per-site status cards, and a
+  Recent Activity feed of state changes; management-server heartbeat every 5s.
+  Sites without a reachable Event Server degrade to "Monitoring unavailable".
+- **Settings** — site management (Basic / Windows AD / current-user auth,
+  three federated-child modes), rotation intervals, startup view, motion-event
+  feed toggle.
+- **Command palette** — `Ctrl+K`: fuzzy-search cameras, views, and commands.
+- **Shortcuts** — `1`–`4` switch tabs, arrows move tile selection, `F`
+  maximize, `Esc` restore, `Ctrl+S` save view, `Space` play (Playback tab).
+- **Favorites** — star cameras from a tile header; one click assigns them from
+  the sidebar.
+- Site profiles persist with DPAPI-encrypted passwords
+  (`%APPDATA%\Mirenzu\sites.json`); layouts, favorites and settings are plain
+  JSON next to it. Sites auto-reconnect at launch; failures show in the tree
+  without blocking anything.
 
 ## Requirements
 
-- Windows 10/11 x64 (.NET Framework 4.8, in-box — no runtime install needed)
-- Network access to the XProtect management server(s)
+- Windows 10/11 x64 (.NET Framework 4.8 in-box)
+- Network access to the XProtect management server(s); Event Server reachable
+  on 22333 for monitoring features
 
 ## Install
 
-- **MSI**: `dist/MultiSiteViewer-<version>.msi` — installs to Program Files,
-  Start-menu shortcut, clean uninstall, upgrades in place.
-- **Portable**: `dist/MultiSiteViewer-<version>-portable.zip` — extract anywhere
-  and run `MultiSiteViewer.exe`.
+- **MSI**: `dist/Mirenzu-<version>.msi` (upgrades replace the previous
+  MIRENZU/MultiSite Viewer install; Start-menu shortcut; clean uninstall)
+- **Portable**: `dist/Mirenzu-<version>-portable.zip` — extract and run
+  `Mirenzu.exe`
 
 ## Building (WSL driving the Windows toolchain)
 
 ```bash
-build/setup-windows.sh   # once: user-local .NET SDK 8 + WiX v6 (no admin needed)
-build/build.sh           # Release x64 -> src/MultiSiteViewer/bin/x64/Release/net472/
-build/package.sh         # -> dist/*.msi + dist/*-portable.zip
+build/setup-windows.sh   # once: user-local .NET SDK 8 + WiX v6 (no admin)
+build/build.sh           # Release x64 -> src/Mirenzu/bin/x64/Release/net472/
+build/package.sh         # -> dist/*.msi + *-portable.zip (version from VERSION)
 ```
 
-Version comes from the `VERSION` file (used by both the assembly and the MSI).
-
-The project is an SDK-style csproj targeting .NET Framework 4.7.2 (the only
-target the Milestone SDK package supports), built with `dotnet build` using the
-`Microsoft.NETFramework.ReferenceAssemblies` package instead of a targeting-pack
-install. WiX is pinned to v6 — v7+ requires accepting the Open Source
-Maintenance Fee EULA.
+SDK-style csproj targeting net472 (the only target Milestone's SDK supports),
+built with `dotnet build` + `Microsoft.NETFramework.ReferenceAssemblies`.
+WiX pinned to v6 (v7+ requires the OSMF EULA).
 
 ## Verification status
 
-Verified without a live site: build, launch, SDK initialization, grid switching,
-site-profile save/load round trip (DPAPI), graceful failure against an
-unreachable site at auto-reconnect, MSI content extraction, portable zip running
-from an arbitrary folder.
-
-**Requires a live XProtect site to verify** (all code paths are
-exception-guarded to fail into visible error states rather than crash): actual
-login and federated child enumeration, live video rendering, camera picker
-contents, PTZ commands and preset listing, playback transport/scrub behavior.
+Verified without a live site: build, launch, all four tabs render, tab
+switching bounds decoder load (hidden tab grids disconnect), command palette,
+saved-view round trip incl. unresolvable-camera placeholders and startup-view
+load, graceful auto-reconnect failure, MSI extraction + extracted exe launch,
+portable zip. **Requires a live XProtect site**: video rendering, PTZ,
+playback transport and recording bands, monitoring truth (Event Server states,
+camera online/offline), federated enumeration — all exception-guarded to fail
+into visible error states.
 
 ## Notes
 
-- Log file: `%APPDATA%\MultiSiteViewer\app.log` (errors only).
-- The integration identifies itself to XProtect servers as "MultiSite Viewer"
-  (fixed integration GUID in `SiteConnectionService`).
+- Log: `%APPDATA%\Mirenzu\app.log` (errors only).
+- Legacy `%APPDATA%\MultiSiteViewer` settings migrate automatically on first run.
+- Monitoring state strings are matched literally ("Enabled", "Not Responding",
+  ...); non-English server locales will show raw states with best-effort
+  health classification.

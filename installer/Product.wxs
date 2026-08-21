@@ -1,20 +1,20 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="MultiSite Viewer"
+  <Package Name="MIRENZU"
            Manufacturer="ohhword"
            Version="$(var.Version)"
            UpgradeCode="9d1f6f2e-4c83-4d7a-b1a5-3f8f52e7c9b4"
            Scope="perMachine"
            Compressed="yes">
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of MultiSite Viewer is already installed."/>
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MIRENZU is already installed."/>
     <MediaTemplate EmbedCab="yes"/>
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="MultiSite Viewer"/>
+      <Directory Id="INSTALLFOLDER" Name="MIRENZU"/>
     </StandardDirectory>
 
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="AppMenuFolder" Name="MultiSite Viewer"/>
+      <Directory Id="AppMenuFolder" Name="MIRENZU"/>
     </StandardDirectory>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
@@ -22,15 +22,15 @@
     </ComponentGroup>
 
     <Component Id="StartMenuShortcut" Directory="AppMenuFolder">
-      <Shortcut Id="AppShortcut" Name="MultiSite Viewer"
-                Target="[INSTALLFOLDER]MultiSiteViewer.exe"
+      <Shortcut Id="AppShortcut" Name="MIRENZU"
+                Target="[INSTALLFOLDER]Mirenzu.exe"
                 WorkingDirectory="INSTALLFOLDER"/>
       <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall"/>
-      <RegistryValue Root="HKCU" Key="Software\ohhword\MultiSiteViewer"
+      <RegistryValue Root="HKCU" Key="Software\ohhword\Mirenzu"
                      Name="installed" Type="integer" Value="1" KeyPath="yes"/>
     </Component>
 
-    <Feature Id="Main" Title="MultiSite Viewer">
+    <Feature Id="Main" Title="MIRENZU">
       <ComponentGroupRef Id="AppFiles"/>
       <ComponentRef Id="StartMenuShortcut"/>
     </Feature>

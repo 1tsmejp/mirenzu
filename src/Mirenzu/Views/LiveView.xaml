@@ -1,0 +1,50 @@
+<UserControl x:Class="Mirenzu.Views.LiveView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Mirenzu.Controls">
+    <DockPanel>
+        <!-- toolbar -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,7">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Grid" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ToggleButton x:Name="_g1" Content="1&#215;1" Click="GridPresetClicked" Tag="1,1" Margin="0,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g2" Content="2&#215;2" Click="GridPresetClicked" Tag="2,2" Margin="0,0,4,0" Padding="8,4" IsChecked="True"/>
+                    <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3,3" Margin="0,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g4" Content="4&#215;4" Click="GridPresetClicked" Tag="4,4" Margin="0,0,4,0" Padding="8,4"/>
+                    <TextBlock Text="Custom" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                    <ComboBox x:Name="_rowsCombo" Width="52" SelectionChanged="CustomGridChanged"/>
+                    <TextBlock Text="&#215;" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="4,0"/>
+                    <ComboBox x:Name="_colsCombo" Width="52" SelectionChanged="CustomGridChanged"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <ToggleButton x:Name="_carouselToggle" Content="&#x27F3; Cycle views" Padding="8,4"
+                                  ToolTip="Rotate through all saved views"
+                                  Checked="CarouselToggled" Unchecked="CarouselToggled"/>
+                    <Button Content="Save view" Style="{StaticResource AccentButton}" Margin="8,0,0,0"
+                            Padding="10,4" Click="SaveViewClicked"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- bottom bar -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,6">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Border Background="#1E3A2C" CornerRadius="4" Padding="8,2">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Style="{StaticResource StatusDot}" Fill="{StaticResource GreenBrush}" Width="6" Height="6" Margin="0,0,6,0"/>
+                            <TextBlock Text="LIVE" Foreground="{StaticResource GreenBrush}" FontWeight="Bold" FontSize="11"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="_clockText" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="_cameraCountText" Style="{StaticResource DimText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </DockPanel>
+        </Border>
+
+        <controls:CameraGridControl x:Name="_grid"/>
+    </DockPanel>
+</UserControl>
