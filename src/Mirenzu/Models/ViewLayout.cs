@@ -9,14 +9,44 @@ namespace Mirenzu.Models
         public string Name { get; set; }
     }
 
-    /// <summary>A saved grid layout ("View"): grid shape plus, per cell, an ordered
-    /// camera list (more than one camera in a cell = that tile carousels).</summary>
+    /// <summary>One pane of a saved view: an anchored cell that may span multiple
+    /// grid cells and hold an ordered camera rotation.</summary>
+    public class PaneDef
+    {
+        public int Row { get; set; }
+        public int Col { get; set; }
+        public int RowSpan { get; set; } = 1;
+        public int ColSpan { get; set; } = 1;
+        public List<CameraRef> Cameras { get; set; } = new List<CameraRef>();
+    }
+
+    /// <summary>A saved grid layout ("View"): base grid shape plus panes.
+    /// Legacy layouts stored per-index camera lists in Cells; converted on load.</summary>
     public class ViewLayout
     {
         public string Name { get; set; }
         public int Rows { get; set; }
         public int Cols { get; set; }
-        public List<List<CameraRef>> Cells { get; set; } = new List<List<CameraRef>>();
+        public List<PaneDef> Panes { get; set; } = new List<PaneDef>();
+        public List<List<CameraRef>> Cells { get; set; } // legacy (pre-2.3), read-only
+
+        /// <summary>Upgrades a legacy Cells layout into Panes form.</summary>
+        public void EnsurePanes()
+        {
+            if (Panes.Count > 0 || Cells == null)
+                return;
+            for (int i = 0; i < Cells.Count; i++)
+            {
+                if (Cells[i] == null || Cells[i].Count == 0)
+                    continue;
+                Panes.Add(new PaneDef
+                {
+                    Row = Cols > 0 ? i / Cols : 0,
+                    Col = Cols > 0 ? i % Cols : 0,
+                    Cameras = Cells[i]
+                });
+            }
+        }
     }
 
     public class AppSettings

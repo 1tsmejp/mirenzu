@@ -7,7 +7,7 @@
         Background="{StaticResource BgBrush}" PreviewKeyDown="OnPreviewKeyDown">
     <DockPanel>
         <!-- ===== top bar ===== -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Top" x:Name="_topbar" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Height="52">
             <DockPanel Margin="10,0">
                 <!-- hamburger + wordmark -->
@@ -93,6 +93,12 @@
                                 <TextBlock x:Name="_lblMonitor" Text="Monitor" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="_navTweak" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE90F;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblTweak" Text="Tweak" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
                         <RadioButton x:Name="_navSettings" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
@@ -118,7 +124,7 @@
                                     <TextBlock Text="FAVORITES" Style="{StaticResource SectionHeader}" Margin="0"/>
                                 </Expander.Header>
                                 <ListBox x:Name="_favoritesList" DisplayMemberPath="Name" Margin="8,0"
-                                         MouseLeftButtonUp="FavoriteClicked"/>
+                                         MouseLeftButtonUp="FavoriteClicked" MouseMove="FavoritesMouseMove" PreviewMouseLeftButtonDown="DragOriginDown"/>
                             </Expander>
 
                             <Expander>
@@ -126,25 +132,30 @@
                                     <TextBlock Text="SITES &amp; CAMERAS" Style="{StaticResource SectionHeader}" Margin="0"/>
                                 </Expander.Header>
                                 <TreeView x:Name="_siteTree" Margin="8,0,8,10" ItemsSource="{Binding Sites}"
-                                          MouseDoubleClick="SiteTreeDoubleClick">
+                                          MouseDoubleClick="SiteTreeDoubleClick" MouseMove="SiteTreeMouseMove" PreviewMouseLeftButtonDown="DragOriginDown"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <TreeView.Resources>
                                         <HierarchicalDataTemplate DataType="{x:Type vm:SiteNodeViewModel}" ItemsSource="{Binding TreeItems}">
                                             <StackPanel Orientation="Horizontal" ToolTip="{Binding StatusText}">
                                                 <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7"
                                                          Fill="{Binding StatusBrush}" Margin="0,0,7,0"/>
-                                                <TextBlock Text="{Binding Name}" FontSize="12.5"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12.5"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="160"/>
                                             </StackPanel>
                                         </HierarchicalDataTemplate>
                                         <HierarchicalDataTemplate DataType="{x:Type vm:GroupNodeViewModel}" ItemsSource="{Binding Items}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
-                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="150"/>
                                             </StackPanel>
                                         </HierarchicalDataTemplate>
                                         <DataTemplate DataType="{x:Type vm:CameraNodeViewModel}">
-                                            <StackPanel Orientation="Horizontal" ToolTip="Double-click to show in selected tile">
+                                            <StackPanel Orientation="Horizontal" Background="Transparent"
+                                                        ToolTip="Double-click or drag to a tile">
                                                 <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
-                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="150"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </TreeView.Resources>
@@ -161,6 +172,7 @@
             <views:LiveView x:Name="_liveView"/>
             <views:PlaybackView x:Name="_playbackView" Visibility="Collapsed"/>
             <views:MonitorView x:Name="_monitorView" Visibility="Collapsed"/>
+            <views:TweakView x:Name="_tweakView" Visibility="Collapsed"/>
             <views:SettingsView x:Name="_settingsView" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>

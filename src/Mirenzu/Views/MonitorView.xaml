@@ -3,7 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <DataTemplate x:Key="CameraRow">
-            <DockPanel Margin="0,2">
+            <DockPanel Margin="0,2" Background="Transparent" Cursor="Hand"
+                       MouseLeftButtonUp="CameraRowClicked"
+                       ToolTip="Click to open this camera in the Tweak tab">
                 <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7" Margin="0,0,8,0"
                          Fill="{Binding LevelBrush}"/>
                 <TextBlock Text="{Binding RawState}" DockPanel.Dock="Right"

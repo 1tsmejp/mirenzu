@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:Mirenzu.Controls">
     <DockPanel>
         <!-- toolbar -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Top" x:Name="_toolbar" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,7">
             <DockPanel>
                 <StackPanel Orientation="Horizontal">
@@ -13,6 +13,8 @@
                     <ToggleButton x:Name="_g2" Content="2&#215;2" Click="GridPresetClicked" Tag="2,2" Margin="0,0,4,0" Padding="8,4" IsChecked="True"/>
                     <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3,3" Margin="0,0,4,0" Padding="8,4"/>
                     <ToggleButton x:Name="_g4" Content="4&#215;4" Click="GridPresetClicked" Tag="4,4" Margin="0,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g5" Content="5&#215;5" Click="GridPresetClicked" Tag="5,5" Margin="0,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g6" Content="6&#215;6" Click="GridPresetClicked" Tag="6,6" Margin="0,0,4,0" Padding="8,4"/>
                     <TextBlock Text="Custom" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="10,0,6,0"/>
                     <ComboBox x:Name="_rowsCombo" Width="52" SelectionChanged="CustomGridChanged"/>
                     <TextBlock Text="&#215;" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="4,0"/>
@@ -32,7 +34,7 @@
         </Border>
 
         <!-- bottom bar -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Bottom" x:Name="_bottomBar" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="12,6">
             <DockPanel>
                 <StackPanel Orientation="Horizontal">

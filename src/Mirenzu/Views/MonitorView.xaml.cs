@@ -22,6 +22,15 @@ namespace Mirenzu.Views
         private ListCollectionView _activityView;
         private MonitoredSite _selectedSite;
 
+        /// <summary>User clicked a camera in a monitoring list; open it in the Tweak tab.</summary>
+        public event Action<Guid> CameraTweakRequested;
+
+        private void CameraRowClicked(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is MonitoredItem item && item.Kind == VideoOS.Platform.Kind.Camera)
+                CameraTweakRequested?.Invoke(item.Key);
+        }
+
         public MonitorView()
         {
             InitializeComponent();

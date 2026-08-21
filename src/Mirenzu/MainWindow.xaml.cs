@@ -39,6 +39,8 @@ namespace Mirenzu
             _liveView.Initialize(_workspace);
             _playbackView.Initialize(_workspace);
             _monitorView.Initialize(_workspace);
+            _monitorView.CameraTweakRequested += id => { SwitchTab(3); _tweakView.FocusCamera(id); };
+            _tweakView.Initialize(_workspace);
             _settingsView.Initialize(_workspace);
             _settingsView.SettingsApplied += (s2, e2) =>
             {
@@ -114,6 +116,7 @@ namespace Mirenzu
             UIElement next =
                 _navPlayback.IsChecked == true ? (UIElement)_playbackView :
                 _navMonitor.IsChecked == true ? _monitorView :
+                _navTweak.IsChecked == true ? (UIElement)_tweakView :
                 _navSettings.IsChecked == true ? (UIElement)_settingsView :
                 _liveView;
             if (next == _activeView)
@@ -122,9 +125,12 @@ namespace Mirenzu
             _liveView.Visibility = Visibility.Collapsed;
             _playbackView.Visibility = Visibility.Collapsed;
             _monitorView.Visibility = Visibility.Collapsed;
+            _tweakView.Visibility = Visibility.Collapsed;
             _settingsView.Visibility = Visibility.Collapsed;
             next.Visibility = Visibility.Visible;
             _activeView = next;
+            if (next == _tweakView)
+                _tweakView.OnShown();
 
             // bound decoder load: only the visible tab's grid streams
             _liveView.Grid.SetActive(next == _liveView);
@@ -157,6 +163,7 @@ namespace Mirenzu
             _lblLive.Visibility = vis;
             _lblPlayback.Visibility = vis;
             _lblMonitor.Visibility = vis;
+            _lblTweak.Visibility = vis;
             _lblSettings.Visibility = vis;
             _sidebarToggle.Content = _sidebarCollapsed ? "" : ""; // » to expand, « to collapse
             _sidebarToggle.ToolTip = _sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
@@ -180,6 +187,7 @@ namespace Mirenzu
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             WindowState = WindowState.Maximized;
+            SetChromeVisible(false); // video wall: nothing but the camera grid
         }
 
         private void ExitFullscreen()
@@ -189,6 +197,16 @@ namespace Mirenzu
             WindowStyle = _priorStyle;
             ResizeMode = ResizeMode.CanResize;
             WindowState = _priorState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+            SetChromeVisible(true);
+        }
+
+        private void SetChromeVisible(bool visible)
+        {
+            var vis = visible ? Visibility.Visible : Visibility.Collapsed;
+            _topbar.Visibility = vis;
+            _sidebar.Visibility = vis;
+            _liveView.SetChromeVisible(visible);
+            _playbackView.SetChromeVisible(visible);
         }
 
         #endregion
@@ -200,7 +218,8 @@ namespace Mirenzu
                 case 0: _navLive.IsChecked = true; break;
                 case 1: _navPlayback.IsChecked = true; break;
                 case 2: _navMonitor.IsChecked = true; break;
-                case 3: _navSettings.IsChecked = true; break;
+                case 3: _navTweak.IsChecked = true; break;
+                case 4: _navSettings.IsChecked = true; break;
             }
         }
 
@@ -225,6 +244,40 @@ namespace Mirenzu
                 _liveView.LoadLayout(layout);
             }
             _viewsList.SelectedItem = null;
+        }
+
+        private Point _dragOrigin;
+
+        private void DragOriginDown(object sender, MouseButtonEventArgs e)
+        {
+            _dragOrigin = e.GetPosition(this);
+        }
+
+        private bool PassedDragThreshold(MouseEventArgs e)
+        {
+            var pos = e.GetPosition(this);
+            return Math.Abs(pos.X - _dragOrigin.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                   Math.Abs(pos.Y - _dragOrigin.Y) > SystemParameters.MinimumVerticalDragDistance;
+        }
+
+        private void SiteTreeMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || !PassedDragThreshold(e))
+                return;
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is ViewModels.CameraNodeViewModel cam && cam.Item != null)
+                DragDrop.DoDragDrop(_siteTree, new DataObject("MirenzuCamera", cam.Item), DragDropEffects.Copy);
+        }
+
+        private void FavoritesMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || !PassedDragThreshold(e))
+                return;
+            if ((e.OriginalSource as FrameworkElement)?.DataContext is CameraRef reference)
+            {
+                var item = _workspace.ResolveCamera(reference);
+                if (item != null)
+                    DragDrop.DoDragDrop(_favoritesList, new DataObject("MirenzuCamera", item), DragDropEffects.Copy);
+            }
         }
 
         private void SiteTreeDoubleClick(object sender, MouseButtonEventArgs e)
@@ -281,8 +334,10 @@ namespace Mirenzu
             entries.Add(new PaletteEntry { Icon = "▦", Label = "Go to Live", Badge = "1", Action = () => SwitchTab(0) });
             entries.Add(new PaletteEntry { Icon = "⏱", Label = "Go to Playback", Badge = "2", Action = () => SwitchTab(1) });
             entries.Add(new PaletteEntry { Icon = "♡", Label = "Go to Monitor", Badge = "3", Action = () => SwitchTab(2) });
-            entries.Add(new PaletteEntry { Icon = "⚙", Label = "Go to Settings", Badge = "4", Action = () => SwitchTab(3) });
-            foreach (var n in new[] { 1, 2, 3, 4 })
+            entries.Add(new PaletteEntry { Icon = "🔧", Label = "Go to Tweak", Badge = "4", Action = () => SwitchTab(3) });
+            entries.Add(new PaletteEntry { Icon = "⚙", Label = "Go to Settings", Badge = "5", Action = () => SwitchTab(4) });
+            entries.Add(new PaletteEntry { Icon = "⛶", Label = "Toggle fullscreen", Badge = "F11", Action = ToggleFullscreen });
+            foreach (var n in new[] { 1, 2, 3, 4, 5, 6 })
                 entries.Add(new PaletteEntry
                 {
                     Icon = "▦",
@@ -308,17 +363,19 @@ namespace Mirenzu
                 });
             }
 
-            // cameras across all connected sites
+            // every camera across all connected sites (the folder roots must be
+            // recursed to reach real cameras), labeled with its site for context
             try
             {
-                foreach (var cam in Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined))
+                var roots = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined);
+                foreach (var cam in ItemTree.FlattenLeaves(roots, Kind.Camera))
                 {
                     var c = cam;
                     entries.Add(new PaletteEntry
                     {
                         Icon = "◎",
                         Label = c.Name,
-                        Detail = "camera",
+                        Detail = "camera · " + FindSiteNameFor(c),
                         Action = () =>
                         {
                             var grid = ActiveGrid;
@@ -334,6 +391,30 @@ namespace Mirenzu
             }
 
             new CommandPaletteWindow(entries) { Owner = this }.ShowDialog();
+        }
+
+        private string FindSiteNameFor(Item camera)
+        {
+            foreach (var site in _workspace.Sites)
+            {
+                var found = FindSiteName(site, camera.FQID.ServerId.Id);
+                if (found != null)
+                    return found;
+            }
+            return "unknown site";
+        }
+
+        private static string FindSiteName(ViewModels.SiteNodeViewModel node, Guid serverId)
+        {
+            if (node.Item != null && node.Item.FQID.ServerId.Id == serverId)
+                return node.Name;
+            foreach (var child in node.Children)
+            {
+                var found = FindSiteName(child, serverId);
+                if (found != null)
+                    return found;
+            }
+            return null;
         }
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -371,6 +452,7 @@ namespace Mirenzu
                 case Key.D2: SwitchTab(1); e.Handled = true; break;
                 case Key.D3: SwitchTab(2); e.Handled = true; break;
                 case Key.D4: SwitchTab(3); e.Handled = true; break;
+                case Key.D5: SwitchTab(4); e.Handled = true; break;
                 case Key.F:
                     if (grid?.SelectedTile != null && !grid.SelectedTile.IsEmpty)
                     {

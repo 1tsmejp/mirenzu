@@ -60,6 +60,14 @@ namespace Mirenzu.Views
             _playbackBar.SetSequenceCamera(_grid.SelectedTile?.Camera);
         }
 
+        /// <summary>Video-wall mode: hide the toolbar and transport bar, grid only.</summary>
+        public void SetChromeVisible(bool visible)
+        {
+            var vis = visible ? Visibility.Visible : Visibility.Collapsed;
+            _toolbar.Visibility = vis;
+            _bottomBar.Visibility = vis;
+        }
+
         private void FullscreenClicked(object sender, RoutedEventArgs e)
         {
             (Window.GetWindow(this) as MainWindow)?.ToggleFullscreen();

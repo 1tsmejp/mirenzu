@@ -77,6 +77,20 @@
                            TextAlignment="Center" Margin="10,4,10,0" FontSize="12"/>
             </StackPanel>
 
+            <!-- resize grip (drag to span the tile across grid cells) -->
+            <Thumb x:Name="_resizeGrip" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                   Margin="0,0,3,3" Cursor="SizeNWSE" Visibility="Collapsed"
+                   ToolTip="Drag to resize this tile across the grid"
+                   DragDelta="ResizeGripDelta" DragCompleted="ResizeGripCompleted">
+                <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                        <Grid Background="Transparent">
+                            <Path Data="M 12,4 L 4,12 M 12,8 L 8,12" Stroke="#B0FFFFFF" StrokeThickness="1.5"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Thumb.Template>
+            </Thumb>
+
             <!-- hover control bar (bottom center) -->
             <Border x:Name="_hoverBar" HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Margin="0,0,0,10" Background="#D01C1F28" CornerRadius="7" Padding="4,2"
@@ -84,10 +98,14 @@
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="_prevButton" Style="{StaticResource TileBarButton}" Content="&#xE76B;"
                             ToolTip="Previous camera in rotation" Click="PrevCameraClicked" Visibility="Collapsed"/>
+                    <Button x:Name="_playPauseButton" Style="{StaticResource TileBarButton}" Content="&#xE769;"
+                            ToolTip="Pause/resume this tile's rotation" Click="PlayPauseClicked" Visibility="Collapsed"/>
                     <Button x:Name="_nextButton" Style="{StaticResource TileBarButton}" Content="&#xE76C;"
                             ToolTip="Next camera in rotation" Click="NextCameraClicked" Visibility="Collapsed"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE710;"
                             ToolTip="Add camera to this tile's rotation" Click="AddToCarouselClicked"/>
+                    <Button x:Name="_ptzButton" Style="{StaticResource TileBarButton}" Content="&#xE7FC;"
+                            ToolTip="Toggle PTZ controls for this camera" Click="PtzToggleClicked"/>
                     <Button x:Name="_streamButton" Style="{StaticResource TileBarButton}" Content="&#xE93E;"
                             ToolTip="Select stream" Click="StreamMenuClicked"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE8A4;"

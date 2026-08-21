@@ -55,6 +55,8 @@ namespace Mirenzu.Views
             _g2.IsChecked = _grid.Rows == 2 && _grid.Cols == 2;
             _g3.IsChecked = _grid.Rows == 3 && _grid.Cols == 3;
             _g4.IsChecked = _grid.Rows == 4 && _grid.Cols == 4;
+            _g5.IsChecked = _grid.Rows == 5 && _grid.Cols == 5;
+            _g6.IsChecked = _grid.Rows == 6 && _grid.Cols == 6;
             int count = CountCameras();
             _cameraCountText.Text = count == 1 ? "1 camera" : count + " cameras";
             _suppressGridEvents = false;
@@ -74,6 +76,14 @@ namespace Mirenzu.Views
             if (_suppressGridEvents || _rowsCombo.SelectedItem == null || _colsCombo.SelectedItem == null)
                 return;
             _grid.SetGrid((int)_rowsCombo.SelectedItem, (int)_colsCombo.SelectedItem);
+        }
+
+        /// <summary>Video-wall mode: hide the toolbar and bottom bar, grid only.</summary>
+        public void SetChromeVisible(bool visible)
+        {
+            var vis = visible ? Visibility.Visible : Visibility.Collapsed;
+            _toolbar.Visibility = vis;
+            _bottomBar.Visibility = vis;
         }
 
         private void FullscreenClicked(object sender, RoutedEventArgs e)

@@ -19,17 +19,20 @@ namespace Mirenzu.Services
                 new Message(MessageId.Control.PTZMoveCommand, direction), cameraFqid);
         }
 
-        /// <summary>Starts a continuous move; velocities are in [-1, 1].</summary>
-        public void StartContinuous(FQID cameraFqid, double pan, double tilt, double zoom)
+        /// <summary>
+        /// Starts a continuous move. Per SDK docs, Pan/Tilt/Zoom are DIRECTIONS and
+        /// must be exactly -1, 0 or 1; speed goes in the *Speed fields (0..1).
+        /// </summary>
+        public void StartContinuous(FQID cameraFqid, int pan, int tilt, int zoom, double speed = 0.6)
         {
             var data = new PTZMoveStartCommandData2
             {
-                Pan = pan,
-                Tilt = tilt,
-                Zoom = zoom,
-                PanSpeed = Math.Abs(pan),
-                TiltSpeed = Math.Abs(tilt),
-                ZoomSpeed = Math.Abs(zoom)
+                Pan = Math.Sign(pan),
+                Tilt = Math.Sign(tilt),
+                Zoom = Math.Sign(zoom),
+                PanSpeed = speed,
+                TiltSpeed = speed,
+                ZoomSpeed = speed
             };
             EnvironmentManager.Instance.PostMessage(
                 new Message(MessageId.Control.PTZMoveStartCommand, data), cameraFqid);

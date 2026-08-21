@@ -43,6 +43,11 @@ namespace Mirenzu.Controls
             Camera.Properties.ContainsKey("PTZ") &&
             string.Compare(Camera.Properties["PTZ"], "Yes", true) == 0;
 
+        private bool _ptzForced;
+        /// <summary>PTZ controls active: auto-detected, or forced on via the tile toggle
+        /// (some drivers don't report the PTZ property).</summary>
+        public bool PtzEnabled => Camera != null && (_ptzForced || IsPtzCamera);
+
         public Func<Item, string> SiteNameResolver { get; set; }
         public Func<Guid, bool> IsFavorite { get; set; }
         public Action<Item> ToggleFavorite { get; set; }
@@ -52,18 +57,50 @@ namespace Mirenzu.Controls
         public event EventHandler TileSelected;
         public event EventHandler CameraChanged;
         public event EventHandler MaximizeRequested;
+        /// <summary>Corner grip is being dragged / released (grid recomputes the span).</summary>
+        public event EventHandler ResizeDelta;
+        public event EventHandler ResizeCompleted;
+
+        private bool _defaultAdaptive;
 
         public CameraTileControl()
         {
             InitializeComponent();
-            MouseEnter += (s, e) => _hoverBar.Visibility = IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-            MouseLeave += (s, e) => _hoverBar.Visibility = Visibility.Collapsed;
+            MouseEnter += (s, e) =>
+            {
+                _hoverBar.Visibility = IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+                _resizeGrip.Visibility = Visibility.Visible;
+            };
+            MouseLeave += (s, e) =>
+            {
+                _hoverBar.Visibility = Visibility.Collapsed;
+                _resizeGrip.Visibility = Visibility.Collapsed;
+            };
             _carouselTimer.Tick += (s, e) => AdvanceCarousel(1);
+            AllowDrop = true;
+            DragOver += (s, e) =>
+            {
+                e.Effects = e.Data.GetDataPresent("MirenzuCamera") ? DragDropEffects.Copy : DragDropEffects.None;
+                e.Handled = true;
+            };
+            Drop += (s, e) =>
+            {
+                if (e.Data.GetData("MirenzuCamera") is Item dropped)
+                {
+                    SetCamera(dropped);
+                    TileSelected?.Invoke(this, EventArgs.Empty);
+                    e.Handled = true;
+                }
+            };
         }
 
         public void Setup(FQID playbackControllerFqid)
         {
             _playbackControllerFqid = playbackControllerFqid;
+            // Milestone adaptive streaming is the live default (no-op for single-stream
+            // cameras); playback tiles can't use it, per the ImageViewerClient sample.
+            _defaultAdaptive = playbackControllerFqid == null;
+            _adaptiveStreaming = _defaultAdaptive;
         }
 
         public void SetCarouselInterval(int seconds)
@@ -98,7 +135,7 @@ namespace Mirenzu.Controls
                 _pendingRefs.AddRange(pending);
             _activeIndex = 0;
             _streamOverride = Guid.Empty;
-            _adaptiveStreaming = false;
+            _adaptiveStreaming = _defaultAdaptive;
             ShowActiveCamera();
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -199,6 +236,12 @@ namespace Mirenzu.Controls
                 _viewer.CameraFQID = item.FQID;
                 _viewer.EnableVisibleHeader = false;
                 _viewer.EnableDigitalZoom = false;
+                // Milestone's native in-video PTZ (click to steer, embedded handling)
+                bool ptz = _ptzForced ||
+                           (item.Properties.ContainsKey("PTZ") &&
+                            string.Compare(item.Properties["PTZ"], "Yes", true) == 0);
+                _viewer.EnableMouseControlledPtz = ptz;
+                _viewer.EnableMousePtzEmbeddedHandler = ptz;
                 _viewer.StreamId = _adaptiveStreaming ? Guid.Empty : _streamOverride;
                 _viewer.AdaptiveStreaming = _adaptiveStreaming;
                 _viewer.Initialize();
@@ -213,8 +256,21 @@ namespace Mirenzu.Controls
                 _messagePanel.Visibility = Visibility.Visible;
             }
             UpdateOverlays();
-            if (_cameras.Count > 1)
+            if (_cameras.Count > 1 && !_carouselPaused)
                 _carouselTimer.Start();
+        }
+
+        private bool _carouselPaused;
+
+        private void PlayPauseClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            _carouselPaused = !_carouselPaused;
+            if (_carouselPaused)
+                _carouselTimer.Stop();
+            else if (_cameras.Count > 1 && _connected)
+                _carouselTimer.Start();
+            UpdateOverlays();
         }
 
         private void OnImageInfoChanged(object sender, EventArgs e)
@@ -247,6 +303,8 @@ namespace Mirenzu.Controls
             bool showNav = _cameras.Count > 1;
             _prevButton.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
             _nextButton.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
+            _playPauseButton.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
+            _playPauseButton.Content = _carouselPaused ? "" : ""; // play / pause glyphs
             bool fav = IsFavorite?.Invoke(item.FQID.ObjectId) == true;
             _starButton.Content = fav ? "" : "";
             _starButton.Foreground = fav ? (Brush)FindResource("AmberBrush") : Brushes.White;
@@ -468,6 +526,36 @@ namespace Mirenzu.Controls
         {
             e.Handled = true;
             ClearCamera();
+        }
+
+        private void PtzToggleClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (Camera == null)
+                return;
+            _ptzForced = !_ptzForced;
+            _ptzButton.Foreground = _ptzForced ? (Brush)FindResource("AccentBrush") : Brushes.White;
+            if (_viewer != null)
+            {
+                bool ptz = PtzEnabled;
+                try
+                {
+                    _viewer.EnableMouseControlledPtz = ptz;
+                    _viewer.EnableMousePtzEmbeddedHandler = ptz;
+                }
+                catch (Exception ex) { App.Log("PTZ toggle: " + ex.Message); }
+            }
+            CameraChanged?.Invoke(this, EventArgs.Empty); // grid re-evaluates the PTZ panel
+        }
+
+        private void ResizeGripDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+        {
+            ResizeDelta?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void ResizeGripCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            ResizeCompleted?.Invoke(this, EventArgs.Empty);
         }
 
         #endregion

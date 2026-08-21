@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:Mirenzu.Controls">
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Top" x:Name="_toolbar" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,7">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="Grid" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -18,7 +18,7 @@
             </StackPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Bottom" x:Name="_bottomBar" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
             <controls:PlaybackBar x:Name="_playbackBar"/>
         </Border>

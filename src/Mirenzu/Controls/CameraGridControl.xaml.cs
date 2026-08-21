@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Mirenzu.Models;
 using Mirenzu.Services;
 using VideoOS.Platform;
@@ -10,21 +11,28 @@ using VideoOS.Platform;
 namespace Mirenzu.Controls
 {
     /// <summary>
-    /// A camera wall: up to 4x4 tiles laid out in an explicit Grid so a tile can
-    /// be "maximized" by spanning all cells (no visual-tree reparenting, which
-    /// would break connected video controls). Handles selection, PTZ side panel,
-    /// layout capture/apply, and monitoring-driven status dots.
+    /// A camera wall: up to 6x6 tiles in an explicit Grid. Each tile is anchored
+    /// to its index cell but may SPAN multiple cells (drag the corner grip),
+    /// enabling asymmetric viewing patterns (one large + several small, etc.).
+    /// Cells covered by a span hide their anchored tiles; occupancy is resolved
+    /// in tile order so layouts stay deterministic. Maximize spans everything.
+    /// No visual-tree reparenting - connected video controls never move.
     /// </summary>
     public partial class CameraGridControl : UserControl
     {
-        public const int MaxDim = 4;
+        public const int MaxDim = 6;
         private const int MaxTiles = MaxDim * MaxDim;
 
+        private class TileSpan { public int R = 1; public int C = 1; }
+
         private readonly List<CameraTileControl> _tiles = new List<CameraTileControl>();
+        private readonly Dictionary<CameraTileControl, TileSpan> _spans = new Dictionary<CameraTileControl, TileSpan>();
+        private CameraTileControl[,] _cellOwner = new CameraTileControl[MaxDim, MaxDim];
         private Workspace _workspace;
         private CameraTileControl _selectedTile;
         private CameraTileControl _maximizedTile;
         private bool _active = true;
+        private FQID _playbackControllerFqid;
 
         public int Rows { get; private set; } = 2;
         public int Cols { get; private set; } = 2;
@@ -41,8 +49,6 @@ namespace Mirenzu.Controls
         {
             InitializeComponent();
         }
-
-        private FQID _playbackControllerFqid;
 
         public void Initialize(Workspace workspace, FQID playbackControllerFqid)
         {
@@ -63,6 +69,9 @@ namespace Mirenzu.Controls
                 tile.TileSelected += (s, e) => SelectTile((CameraTileControl)s);
                 tile.CameraChanged += (s, e) => OnTileCameraChanged((CameraTileControl)s);
                 tile.MaximizeRequested += (s, e) => ToggleMaximize((CameraTileControl)s);
+                tile.ResizeDelta += (s, e) => HandleTileResize((CameraTileControl)s, commit: false);
+                tile.ResizeCompleted += (s, e) => HandleTileResize((CameraTileControl)s, commit: true);
+                _spans[tile] = new TileSpan();
                 _tiles.Add(tile);
                 _panel.Children.Add(tile);
             }
@@ -84,11 +93,21 @@ namespace Mirenzu.Controls
             Rows = Math.Max(1, Math.Min(MaxDim, rows));
             Cols = Math.Max(1, Math.Min(MaxDim, cols));
             _maximizedTile = null;
+            ResetSpans();
             Apply();
             GridChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        private void Apply()
+        private void ResetSpans()
+        {
+            foreach (var span in _spans.Values)
+            {
+                span.R = 1;
+                span.C = 1;
+            }
+        }
+
+        private void Apply(bool manageConnections = true)
         {
             _panel.RowDefinitions.Clear();
             _panel.ColumnDefinitions.Clear();
@@ -97,11 +116,12 @@ namespace Mirenzu.Controls
             for (int c = 0; c < Cols; c++)
                 _panel.ColumnDefinitions.Add(new ColumnDefinition());
 
+            _cellOwner = new CameraTileControl[Rows, Cols];
             int visible = Rows * Cols;
             for (int i = 0; i < _tiles.Count; i++)
             {
                 var tile = _tiles[i];
-                bool inGrid = i < visible;
+
                 if (_maximizedTile != null)
                 {
                     bool isMax = tile == _maximizedTile;
@@ -112,25 +132,96 @@ namespace Mirenzu.Controls
                         Grid.SetColumn(tile, 0);
                         Grid.SetRowSpan(tile, Rows);
                         Grid.SetColumnSpan(tile, Cols);
+                        if (_active && manageConnections)
+                            tile.ReconnectViewer();
                     }
                     continue;
                 }
-                tile.Visibility = inGrid ? Visibility.Visible : Visibility.Collapsed;
-                if (inGrid)
+
+                bool show = false;
+                if (i < visible)
                 {
-                    Grid.SetRow(tile, i / Cols);
-                    Grid.SetColumn(tile, i % Cols);
-                    Grid.SetRowSpan(tile, 1);
-                    Grid.SetColumnSpan(tile, 1);
-                    if (_active)
+                    int row = i / Cols, col = i % Cols;
+                    if (_cellOwner[row, col] == null)
+                    {
+                        // clamp the desired span to the grid edge and to unoccupied cells
+                        var span = _spans[tile];
+                        int wantR = Math.Min(span.R, Rows - row);
+                        int wantC = Math.Min(span.C, Cols - col);
+                        int useR = 1, useC = 1;
+                        for (int dr = 0; dr < wantR; dr++)
+                        {
+                            bool rowFree = true;
+                            for (int dc = 0; dc < wantC; dc++)
+                                if (_cellOwner[row + dr, col + dc] != null)
+                                    rowFree = false;
+                            if (!rowFree) break;
+                            useR = dr + 1;
+                        }
+                        for (int dc = 0; dc < wantC; dc++)
+                        {
+                            bool colFree = true;
+                            for (int dr = 0; dr < useR; dr++)
+                                if (_cellOwner[row + dr, col + dc] != null)
+                                    colFree = false;
+                            if (!colFree) break;
+                            useC = dc + 1;
+                        }
+                        for (int dr = 0; dr < useR; dr++)
+                            for (int dc = 0; dc < useC; dc++)
+                                _cellOwner[row + dr, col + dc] = tile;
+
+                        Grid.SetRow(tile, row);
+                        Grid.SetColumn(tile, col);
+                        Grid.SetRowSpan(tile, useR);
+                        Grid.SetColumnSpan(tile, useC);
+                        show = true;
+                    }
+                }
+
+                tile.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                if (manageConnections)
+                {
+                    if (show && _active)
                         tile.ReconnectViewer();
+                    else if (!show)
+                    {
+                        tile.DisconnectViewer();
+                        if (_selectedTile == tile)
+                            SelectTile(null);
+                    }
                 }
-                else
-                {
-                    tile.DisconnectViewer();
-                    if (_selectedTile == tile)
-                        SelectTile(null);
-                }
+            }
+        }
+
+        /// <summary>Corner-grip resize: size the tile's span to the cell under the mouse.</summary>
+        private void HandleTileResize(CameraTileControl tile, bool commit)
+        {
+            if (_maximizedTile != null)
+                return;
+            int index = _tiles.IndexOf(tile);
+            if (index >= Rows * Cols)
+                return;
+            int row = index / Cols, col = index % Cols;
+
+            var pos = Mouse.GetPosition(_panel);
+            double cellW = _panel.ActualWidth / Cols;
+            double cellH = _panel.ActualHeight / Rows;
+            if (cellW <= 0 || cellH <= 0)
+                return;
+            int targetRow = Math.Max(row, Math.Min(Rows - 1, (int)(pos.Y / cellH)));
+            int targetCol = Math.Max(col, Math.Min(Cols - 1, (int)(pos.X / cellW)));
+
+            var span = _spans[tile];
+            int newR = targetRow - row + 1;
+            int newC = targetCol - col + 1;
+            if (span.R != newR || span.C != newC || commit)
+            {
+                span.R = newR;
+                span.C = newC;
+                Apply(manageConnections: commit);
+                if (commit)
+                    GridChanged?.Invoke(this, EventArgs.Empty);
             }
         }
 
@@ -155,14 +246,13 @@ namespace Mirenzu.Controls
         public void SetActive(bool active)
         {
             _active = active;
-            int visible = Rows * Cols;
-            for (int i = 0; i < _tiles.Count; i++)
+            foreach (var tile in _tiles)
             {
-                bool shown = _maximizedTile != null ? _tiles[i] == _maximizedTile : i < visible;
+                bool shown = tile.Visibility == Visibility.Visible;
                 if (active && shown)
-                    _tiles[i].ReconnectViewer();
+                    tile.ReconnectViewer();
                 else if (!active)
-                    _tiles[i].DisconnectViewer();
+                    tile.DisconnectViewer();
             }
         }
 
@@ -193,14 +283,34 @@ namespace Mirenzu.Controls
                 row = Math.Max(0, Math.Min(Rows - 1, row + dRow));
                 col = Math.Max(0, Math.Min(Cols - 1, col + dCol));
             }
-            SelectTile(_tiles[row * Cols + col]);
+            // spanned layouts: land on whichever tile owns the target cell
+            var owner = _cellOwner[row, col] ?? _tiles[row * Cols + col];
+            SelectTile(owner);
         }
 
         public void AssignToSelected(Item camera)
         {
-            var tile = _selectedTile ?? _tiles[0];
+            var tile = _selectedTile ?? FirstEmptyVisibleTile() ?? _tiles[0];
             tile.SetCamera(camera);
-            SelectTile(tile);
+            // rapid view building: move selection to the next empty tile
+            SelectTile(NextEmptyVisibleTile(tile) ?? tile);
+        }
+
+        private CameraTileControl FirstEmptyVisibleTile()
+        {
+            return _tiles.FirstOrDefault(t => t.Visibility == Visibility.Visible && t.IsEmpty);
+        }
+
+        private CameraTileControl NextEmptyVisibleTile(CameraTileControl after)
+        {
+            int start = _tiles.IndexOf(after);
+            for (int i = 1; i <= _tiles.Count; i++)
+            {
+                var tile = _tiles[(start + i) % _tiles.Count];
+                if (tile.Visibility == Visibility.Visible && tile.IsEmpty)
+                    return tile;
+            }
+            return null;
         }
 
         private void OnTileCameraChanged(CameraTileControl tile)
@@ -219,7 +329,7 @@ namespace Mirenzu.Controls
 
         private void UpdatePtzPanel()
         {
-            bool showPtz = _selectedTile != null && _selectedTile.IsPtzCamera;
+            bool showPtz = _selectedTile != null && _selectedTile.PtzEnabled;
             _ptzHost.Visibility = showPtz ? Visibility.Visible : Visibility.Collapsed;
             _ptzPanel.SetCamera(showPtz ? _selectedTile.Camera : null);
         }
@@ -231,42 +341,54 @@ namespace Mirenzu.Controls
         public ViewLayout CaptureLayout(string name)
         {
             var layout = new ViewLayout { Name = name, Rows = Rows, Cols = Cols };
-            int visible = Rows * Cols;
-            for (int i = 0; i < visible; i++)
+            for (int i = 0; i < Rows * Cols; i++)
             {
-                var cell = _tiles[i].Cameras
-                    .Select(c => new CameraRef { Id = c.FQID.ObjectId, Name = c.Name })
-                    .Concat(_tiles[i].PendingRefs)
-                    .ToList();
-                layout.Cells.Add(cell);
+                var tile = _tiles[i];
+                if (tile.Visibility != Visibility.Visible && _maximizedTile == null)
+                    continue; // covered by another tile's span
+                if (tile.IsEmpty && _spans[tile].R == 1 && _spans[tile].C == 1)
+                    continue;
+                layout.Panes.Add(new PaneDef
+                {
+                    Row = i / Cols,
+                    Col = i % Cols,
+                    RowSpan = _spans[tile].R,
+                    ColSpan = _spans[tile].C,
+                    Cameras = tile.Cameras
+                        .Select(c => new CameraRef { Id = c.FQID.ObjectId, Name = c.Name })
+                        .Concat(tile.PendingRefs)
+                        .ToList()
+                });
             }
             return layout;
         }
 
         public void ApplyLayout(ViewLayout layout)
         {
+            layout.EnsurePanes();
             _maximizedTile = null;
             Rows = Math.Max(1, Math.Min(MaxDim, layout.Rows));
             Cols = Math.Max(1, Math.Min(MaxDim, layout.Cols));
-            int visible = Rows * Cols;
-            for (int i = 0; i < _tiles.Count; i++)
+            ResetSpans();
+            foreach (var tile in _tiles)
+                tile.ClearCamera();
+            foreach (var pane in layout.Panes)
             {
-                if (i < visible && i < layout.Cells.Count)
+                if (pane.Row < 0 || pane.Row >= Rows || pane.Col < 0 || pane.Col >= Cols)
+                    continue;
+                var tile = _tiles[pane.Row * Cols + pane.Col];
+                _spans[tile].R = Math.Max(1, pane.RowSpan);
+                _spans[tile].C = Math.Max(1, pane.ColSpan);
+                var resolved = new List<Item>();
+                var pending = new List<CameraRef>();
+                foreach (var reference in pane.Cameras)
                 {
-                    var resolved = new List<Item>();
-                    var pending = new List<CameraRef>();
-                    foreach (var reference in layout.Cells[i])
-                    {
-                        var item = _workspace.ResolveCamera(reference);
-                        if (item != null) resolved.Add(item);
-                        else pending.Add(reference);
-                    }
-                    _tiles[i].SetCameras(resolved, pending);
+                    var item = _workspace.ResolveCamera(reference);
+                    if (item != null) resolved.Add(item);
+                    else pending.Add(reference);
                 }
-                else
-                {
-                    _tiles[i].ClearCamera();
-                }
+                if (resolved.Count > 0 || pending.Count > 0)
+                    tile.SetCameras(resolved, pending);
             }
             Apply();
             GridChanged?.Invoke(this, EventArgs.Empty);
