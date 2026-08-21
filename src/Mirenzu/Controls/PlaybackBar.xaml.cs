@@ -63,6 +63,7 @@ namespace Mirenzu.Controls
             if (string.IsNullOrWhiteSpace(_jumpBox.Text))
                 _jumpBox.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             ReloadSequences();
+            DrawTicks();
         }
 
         /// <summary>Jump to a typed local date/time; re-centers the window around it if outside.</summary>
@@ -80,6 +81,7 @@ namespace Mirenzu.Controls
                 _windowStartUtc = utc - half;
                 _windowEndUtc = utc + half;
                 ReloadSequences();
+                DrawTicks();
             }
             _playback.GoTo(utc);
             _speedText.Text = "";
@@ -211,6 +213,70 @@ namespace Mirenzu.Controls
         private void SequenceCanvasSized(object sender, SizeChangedEventArgs e)
         {
             DrawSequences();
+        }
+
+        private void TicksCanvasSized(object sender, SizeChangedEventArgs e)
+        {
+            DrawTicks();
+        }
+
+        /// <summary>Clickable time ticks under the slider (e.g. every 3h on a 24h window).</summary>
+        private void DrawTicks()
+        {
+            _ticksCanvas.Children.Clear();
+            double width = _ticksCanvas.ActualWidth;
+            var window = _windowEndUtc - _windowStartUtc;
+            if (width <= 0 || window.Ticks <= 0)
+                return;
+
+            TimeSpan interval =
+                window.TotalHours <= 1 ? TimeSpan.FromMinutes(15) :
+                window.TotalHours <= 6 ? TimeSpan.FromHours(1) :
+                window.TotalHours <= 24 ? TimeSpan.FromHours(3) :
+                TimeSpan.FromDays(1);
+            bool daily = interval >= TimeSpan.FromDays(1);
+
+            // first tick: interval-aligned local time at or after the window start
+            var localStart = _windowStartUtc.ToLocalTime();
+            DateTime aligned;
+            if (daily)
+            {
+                aligned = localStart.Date.AddDays(1);
+            }
+            else
+            {
+                long timeOfDay = localStart.TimeOfDay.Ticks;
+                long remainder = timeOfDay % interval.Ticks;
+                aligned = localStart.Date + TimeSpan.FromTicks(remainder == 0 ? timeOfDay : timeOfDay - remainder + interval.Ticks);
+            }
+
+            var dimBrush = (Brush)FindResource("TextDimBrush");
+            for (var t = aligned; t.ToUniversalTime() < _windowEndUtc; t = t + interval)
+            {
+                var utc = t.ToUniversalTime();
+                if (utc <= _windowStartUtc)
+                    continue;
+                double x = (utc - _windowStartUtc).Ticks / (double)window.Ticks * width;
+
+                var line = new System.Windows.Shapes.Rectangle { Width = 1, Height = 5, Fill = dimBrush };
+                Canvas.SetLeft(line, x);
+                Canvas.SetTop(line, 0);
+                _ticksCanvas.Children.Add(line);
+
+                var label = new TextBlock
+                {
+                    Text = daily ? t.ToString("ddd d") : t.ToString("HH:mm"),
+                    FontSize = 9.5,
+                    Foreground = dimBrush,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    ToolTip = "Jump to " + t.ToString("g")
+                };
+                var target = utc;
+                label.MouseLeftButtonUp += (s, e2) => { _playback.GoTo(target); _speedText.Text = ""; };
+                Canvas.SetLeft(label, x - 14);
+                Canvas.SetTop(label, 5);
+                _ticksCanvas.Children.Add(label);
+            }
         }
 
         private void DrawSequences()

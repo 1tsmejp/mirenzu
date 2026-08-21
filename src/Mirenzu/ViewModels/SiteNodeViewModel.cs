@@ -58,14 +58,14 @@ namespace Mirenzu.ViewModels
         /// <summary>What the sidebar tree renders under this site: child sites first, then cameras.</summary>
         public ObservableCollection<object> TreeItems { get; } = new ObservableCollection<object>();
 
-        /// <summary>Rebuild TreeItems from Children plus the given camera items.</summary>
-        public void SetTreeCameras(System.Collections.Generic.IEnumerable<Item> cameras)
+        /// <summary>Rebuild TreeItems from Children plus prepared group/camera nodes.</summary>
+        public void SetTreeChildren(System.Collections.Generic.IEnumerable<object> nodes)
         {
             TreeItems.Clear();
             foreach (var child in Children)
                 TreeItems.Add(child);
-            foreach (var cam in cameras)
-                TreeItems.Add(new CameraNodeViewModel { Name = cam.Name, Item = cam });
+            foreach (var node in nodes)
+                TreeItems.Add(node);
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -78,5 +78,12 @@ namespace Mirenzu.ViewModels
     {
         public string Name { get; set; }
         public Item Item { get; set; }
+    }
+
+    /// <summary>Camera-group folder in the sidebar tree (mirrors the item picker's hierarchy).</summary>
+    public class GroupNodeViewModel
+    {
+        public string Name { get; set; }
+        public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
     }
 }

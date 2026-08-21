@@ -16,7 +16,11 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <!-- explicit MDL2 TextBlock: the app-wide Inter TextBlock style must not win here -->
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="{TemplateBinding FontSize}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -88,7 +92,7 @@
                             ToolTip="Select stream" Click="StreamMenuClicked"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE8A4;"
                             ToolTip="Add bookmark at current time" Click="BookmarkClicked"/>
-                    <Button Style="{StaticResource TileBarButton}" Content="&#xE71E;"
+                    <Button Style="{StaticResource TileBarButton}" Content="&#xE895;"
                             ToolTip="Replace camera" Click="PickCameraClicked"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE740;"
                             ToolTip="Maximize (double-click / F)" Click="MaximizeClicked"/>

@@ -90,15 +90,17 @@ namespace Mirenzu.Services
         }
 
         /// <summary>
-        /// Fills each site node's TreeItems with its cameras. Safe to call repeatedly;
-        /// configuration loads lazily so this reruns on a settle timer after connect.
+        /// Fills each site node's TreeItems with its camera-group hierarchy, mirroring
+        /// the item picker (GetItemsByKind returns folder roots, not cameras - the
+        /// per-site placeholder root is unwrapped and groups recursed). Safe to call
+        /// repeatedly; configuration loads lazily so this reruns on a settle timer.
         /// </summary>
         public void RefreshCameraTree()
         {
-            List<Item> allCameras;
+            List<Item> roots;
             try
             {
-                allCameras = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined);
+                roots = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined);
             }
             catch (Exception ex)
             {
@@ -106,19 +108,65 @@ namespace Mirenzu.Services
                 return;
             }
             foreach (var root in Sites)
-                RefreshCameraTreeNode(root, allCameras);
+                RefreshCameraTreeNode(root, roots);
         }
 
-        private void RefreshCameraTreeNode(SiteNodeViewModel node, List<Item> allCameras)
+        private void RefreshCameraTreeNode(SiteNodeViewModel node, List<Item> roots)
         {
             if (node.Item != null)
             {
                 var serverId = node.Item.FQID.ServerId.Id;
-                node.SetTreeCameras(allCameras.Where(c => c.FQID.ServerId.Id == serverId)
-                                              .OrderBy(c => c.Name));
+                var nodes = new List<object>();
+                foreach (var root in roots.Where(r => r.FQID.ServerId.Id == serverId))
+                {
+                    if (ItemTree.IsKindPlaceholder(root))
+                    {
+                        // per-site "Cameras" root named after the site: lift its children up a level
+                        try
+                        {
+                            foreach (var child in root.GetChildren())
+                                AddTreeNode(nodes, child, 0);
+                        }
+                        catch (Exception ex)
+                        {
+                            App.Log($"Camera tree for {node.Name}: {ex.Message}");
+                        }
+                    }
+                    else
+                    {
+                        AddTreeNode(nodes, root, 0);
+                    }
+                }
+                node.SetTreeChildren(nodes);
             }
             foreach (var child in node.Children)
-                RefreshCameraTreeNode(child, allCameras);
+                RefreshCameraTreeNode(child, roots);
+        }
+
+        private void AddTreeNode(List<object> target, Item item, int depth)
+        {
+            if (depth > 6)
+                return;
+            if (ItemTree.IsLeaf(item, Kind.Camera))
+            {
+                target.Add(new CameraNodeViewModel { Name = item.Name, Item = item });
+                return;
+            }
+            var group = new GroupNodeViewModel { Name = item.Name };
+            try
+            {
+                var groupChildren = new List<object>();
+                foreach (var child in item.GetChildren())
+                    AddTreeNode(groupChildren, child, depth + 1);
+                foreach (var c in groupChildren)
+                    group.Items.Add(c);
+            }
+            catch
+            {
+                // unreadable folder: fall through, may still be empty
+            }
+            if (group.Items.Count > 0)
+                target.Add(group);
         }
 
         private void StartMonitoringTree(SiteNodeViewModel node)

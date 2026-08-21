@@ -24,6 +24,9 @@
                                   Checked="CarouselToggled" Unchecked="CarouselToggled"/>
                     <Button Content="Save view" Style="{StaticResource AccentButton}" Margin="8,0,0,0"
                             Padding="10,4" Click="SaveViewClicked"/>
+                    <Button Content="&#xE740;" Style="{StaticResource IconGhostButton}" Margin="8,0,0,0"
+                            Foreground="{StaticResource TextBrush}" ToolTip="Fullscreen (F11)"
+                            Click="FullscreenClicked"/>
                 </StackPanel>
             </DockPanel>
         </Border>

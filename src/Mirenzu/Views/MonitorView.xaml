@@ -1,19 +1,31 @@
 <UserControl x:Class="Mirenzu.Views.MonitorView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <DataTemplate x:Key="CameraRow">
+            <DockPanel Margin="0,2">
+                <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7" Margin="0,0,8,0"
+                         Fill="{Binding LevelBrush}"/>
+                <TextBlock Text="{Binding RawState}" DockPanel.Dock="Right"
+                           Style="{StaticResource DimText}" FontSize="11"/>
+                <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <Grid Background="{StaticResource BgBrush}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="320"/>
         </Grid.ColumnDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16">
+        <!-- ================= overview ================= -->
+        <ScrollViewer x:Name="_overviewPanel" VerticalScrollBarVisibility="Auto" Padding="20,16">
             <StackPanel>
                 <TextBlock Text="All Sites Overview" FontSize="22" FontWeight="Bold"/>
-                <TextBlock Text="Real-time status across all locations" Style="{StaticResource DimText}" Margin="0,2,0,16"/>
+                <TextBlock Text="Real-time status across all locations. Click a site for details."
+                           Style="{StaticResource DimText}" Margin="0,2,0,16"/>
 
-                <!-- stat cards -->
-                <UniformGrid Columns="4" Margin="0,0,0,16">
+                <UniformGrid Columns="4" Margin="0,0,0,6">
                     <Border Style="{StaticResource Card}" Margin="0,0,10,0">
                         <StackPanel>
                             <TextBlock Text="TOTAL SITES" Style="{StaticResource DimText}" FontSize="10.5" FontWeight="SemiBold"/>
@@ -33,7 +45,8 @@
                                        Foreground="{StaticResource AmberBrush}"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Card}" Cursor="Hand" MouseLeftButtonUp="OfflineCardClicked"
+                            ToolTip="Click to list offline cameras">
                         <StackPanel>
                             <TextBlock Text="OFFLINE CAMERAS" Style="{StaticResource DimText}" FontSize="10.5" FontWeight="SemiBold"/>
                             <TextBlock x:Name="_statOffline" Text="0" FontSize="28" FontWeight="Bold" Margin="0,4,0,0"
@@ -42,8 +55,32 @@
                     </Border>
                 </UniformGrid>
 
-                <!-- site cards -->
-                <ItemsControl x:Name="_siteCards">
+                <!-- offline drill-down -->
+                <Border x:Name="_offlinePanel" Style="{StaticResource Card}" Margin="0,10,0,6" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Offline cameras and servers" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <ItemsControl x:Name="_offlineList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7" Margin="0,0,8,0"
+                                                 Fill="{StaticResource RedBrush}"/>
+                                        <TextBlock Text="{Binding State}" DockPanel.Dock="Right"
+                                                   Style="{StaticResource DimText}" FontSize="11"/>
+                                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Site, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
+                                            <Run Text="  "/><Run Text="{Binding Name, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="_offlineEmptyText" Text="Nothing is offline."
+                                   Style="{StaticResource DimText}" FontSize="12"/>
+                    </StackPanel>
+                </Border>
+
+                <ItemsControl x:Name="_siteCards" Margin="0,10,0,0">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <UniformGrid Columns="2"/>
@@ -51,7 +88,8 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource Card}" Margin="0,0,10,10">
+                            <Border Style="{StaticResource Card}" Margin="0,0,10,10" Cursor="Hand"
+                                    MouseLeftButtonUp="SiteCardClicked" ToolTip="Click for site details">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Style="{StaticResource StatusDot}" Fill="{Binding LevelBrush}" Margin="0,0,8,0"/>
@@ -65,31 +103,6 @@
                                     </StackPanel>
                                     <TextBlock Text="{Binding StatusSummary}" Margin="16,6,0,0" FontSize="12"
                                                Foreground="{Binding LevelBrush}"/>
-                                    <Expander IsExpanded="False" Margin="8,8,0,0">
-                                        <Expander.Header>
-                                            <TextBlock Text="CAMERAS" Style="{StaticResource SectionHeader}" Margin="0"/>
-                                        </Expander.Header>
-                                        <ItemsControl ItemsSource="{Binding CamerasView}" Margin="20,2,0,0" MaxHeight="220">
-                                            <ItemsControl.Template>
-                                                <ControlTemplate TargetType="ItemsControl">
-                                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                                        <ItemsPresenter/>
-                                                    </ScrollViewer>
-                                                </ControlTemplate>
-                                            </ItemsControl.Template>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel Margin="0,2">
-                                                        <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7" Margin="0,0,8,0"
-                                                                 Fill="{Binding LevelBrush}"/>
-                                                        <TextBlock Text="{Binding RawState}" DockPanel.Dock="Right"
-                                                                   Style="{StaticResource DimText}" FontSize="11"/>
-                                                        <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Expander>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -98,17 +111,43 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- activity feed -->
+        <!-- ================= site detail ================= -->
+        <DockPanel x:Name="_detailPanel" Visibility="Collapsed" Margin="20,16">
+            <StackPanel DockPanel.Dock="Top">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="&#xE72B;" Style="{StaticResource IconGhostButton}" FontSize="14"
+                            ToolTip="Back to overview" Click="BackClicked"/>
+                    <Ellipse x:Name="_detailDot" Style="{StaticResource StatusDot}" Margin="10,0,8,0"/>
+                    <TextBlock x:Name="_detailTitle" FontSize="20" FontWeight="Bold"/>
+                </StackPanel>
+                <TextBlock x:Name="_detailSummary" Style="{StaticResource DimText}" Margin="34,2,0,10"/>
+            </StackPanel>
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="Cameras" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="_detailCameras" ItemTemplate="{StaticResource CameraRow}"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+
+        <!-- ================= activity ================= -->
         <Border Grid.Column="1" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0,0,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="Recent Activity" FontSize="15" FontWeight="SemiBold" Margin="16,14,16,8"/>
+                <DockPanel DockPanel.Dock="Top" Margin="16,14,12,8">
+                    <CheckBox x:Name="_criticalOnlyCheck" DockPanel.Dock="Right" Content="Critical only"
+                              IsChecked="True" FontSize="11.5" VerticalAlignment="Center"
+                              Checked="ActivityFilterChanged" Unchecked="ActivityFilterChanged"/>
+                    <TextBlock x:Name="_activityTitle" Text="Recent Activity" FontSize="15" FontWeight="SemiBold"/>
+                </DockPanel>
                 <ListBox x:Name="_activityList" Margin="8,0,8,8">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
                                 <Ellipse Style="{StaticResource StatusDot}" Fill="{Binding LevelBrush}" Margin="0,4,10,0" VerticalAlignment="Top"/>
-                                <StackPanel Width="240">
+                                <StackPanel Width="230">
                                     <TextBlock Text="{Binding SiteName}" Style="{StaticResource DimText}" FontSize="11"/>
                                     <TextBlock Text="{Binding ItemName}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
                                     <DockPanel>

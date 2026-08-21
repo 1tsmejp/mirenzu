@@ -60,6 +60,11 @@ namespace Mirenzu.Views
             _playbackBar.SetSequenceCamera(_grid.SelectedTile?.Camera);
         }
 
+        private void FullscreenClicked(object sender, RoutedEventArgs e)
+        {
+            (Window.GetWindow(this) as MainWindow)?.ToggleFullscreen();
+        }
+
         private void GridPresetClicked(object sender, RoutedEventArgs e)
         {
             var parts = ((string)((ToggleButton)sender).Tag).Split(',');

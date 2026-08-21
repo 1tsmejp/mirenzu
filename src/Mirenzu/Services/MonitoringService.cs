@@ -265,11 +265,14 @@ namespace Mirenzu.Services
             try
             {
                 int before = site.Items.Count;
-                foreach (var cam in Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined)
-                             .Where(c => c.FQID.ServerId.Id == site.ServerId.Id))
+                // GetItemsByKind returns folder roots - recurse to reach actual cameras/servers
+                var cameraRoots = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined)
+                    .Where(c => c.FQID.ServerId.Id == site.ServerId.Id);
+                foreach (var cam in ItemTree.FlattenLeaves(cameraRoots, Kind.Camera))
                     AddToCache(site, cam);
-                foreach (var srv in Configuration.Instance.GetItemsByKind(Kind.Server, ItemHierarchy.SystemDefined)
-                             .Where(c => c.FQID.ServerId.Id == site.ServerId.Id))
+                var serverRoots = Configuration.Instance.GetItemsByKind(Kind.Server, ItemHierarchy.SystemDefined)
+                    .Where(c => c.FQID.ServerId.Id == site.ServerId.Id);
+                foreach (var srv in ItemTree.FlattenLeaves(serverRoots, Kind.Server))
                     AddToCache(site, srv);
                 if (site.Items.Count != before)
                 {

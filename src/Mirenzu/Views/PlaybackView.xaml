@@ -12,6 +12,9 @@
                 <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3,3" Margin="0,0,4,0" Padding="8,4"/>
                 <TextBlock Text="Timeline bands show recordings for the selected tile"
                            Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="16,0,0,0" FontSize="11"/>
+                <Button Content="&#xE740;" Style="{StaticResource IconGhostButton}" Margin="16,0,0,0"
+                        Foreground="{StaticResource TextBrush}" ToolTip="Fullscreen (F11)"
+                        Click="FullscreenClicked"/>
             </StackPanel>
         </Border>
 

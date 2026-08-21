@@ -1,11 +1,26 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using Mirenzu.Services;
 
 namespace Mirenzu.Views
 {
     public partial class MonitorView : UserControl
     {
+        public class OfflineRow
+        {
+            public string Site { get; set; }
+            public string Name { get; set; }
+            public string State { get; set; }
+        }
+
         private Workspace _workspace;
+        private ListCollectionView _activityView;
+        private MonitoredSite _selectedSite;
 
         public MonitorView()
         {
@@ -16,21 +31,115 @@ namespace Mirenzu.Views
         {
             _workspace = workspace;
             _siteCards.ItemsSource = workspace.Monitoring.Sites;
-            _activityList.ItemsSource = workspace.Monitoring.Activity;
+
+            _activityView = new ListCollectionView(workspace.Monitoring.Activity)
+            {
+                Filter = ActivityFilter
+            };
+            _activityList.ItemsSource = _activityView;
+
             workspace.Monitoring.Changed += RefreshStats;
             RefreshStats();
         }
 
+        private bool ActivityFilter(object o)
+        {
+            if (!(o is ActivityEntry entry))
+                return false;
+            if (_criticalOnlyCheck.IsChecked == true && entry.Level != HealthLevel.Down)
+                return false;
+            if (_selectedSite != null && entry.SiteName != _selectedSite.Name)
+                return false;
+            return true;
+        }
+
+        private void ActivityFilterChanged(object sender, RoutedEventArgs e)
+        {
+            _activityView?.Refresh();
+        }
+
         private void RefreshStats()
         {
-            Dispatcher.BeginInvoke(new System.Action(() =>
+            Dispatcher.BeginInvoke(new Action(() =>
             {
                 var m = _workspace.Monitoring;
                 _statSites.Text = m.Sites.Count.ToString();
                 _statCameras.Text = m.TotalCameras.ToString();
                 _statWarnings.Text = m.WarningSites.ToString();
                 _statOffline.Text = m.OfflineCameras.ToString();
+                if (_offlinePanel.Visibility == Visibility.Visible)
+                    RefreshOfflineList();
+                if (_selectedSite != null)
+                    RefreshDetailHeader();
             }));
         }
+
+        #region Offline drill-down
+
+        private void OfflineCardClicked(object sender, MouseButtonEventArgs e)
+        {
+            _offlinePanel.Visibility = _offlinePanel.Visibility == Visibility.Visible
+                ? Visibility.Collapsed : Visibility.Visible;
+            if (_offlinePanel.Visibility == Visibility.Visible)
+                RefreshOfflineList();
+        }
+
+        private void RefreshOfflineList()
+        {
+            var rows = new List<OfflineRow>();
+            foreach (var site in _workspace.Monitoring.Sites)
+            {
+                if (!site.ManagementReachable)
+                    rows.Add(new OfflineRow { Site = site.Name, Name = site.Name, State = "Server Not Responding" });
+                foreach (var item in site.Items.Values.Where(i => i.Level == HealthLevel.Down).OrderBy(i => i.Name))
+                    rows.Add(new OfflineRow { Site = site.Name, Name = item.Name, State = item.RawState });
+            }
+            _offlineList.ItemsSource = rows;
+            _offlineEmptyText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        #endregion
+
+        #region Site drill-down
+
+        private void SiteCardClicked(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is MonitoredSite site)
+                ShowSiteDetail(site);
+        }
+
+        private void ShowSiteDetail(MonitoredSite site)
+        {
+            _selectedSite = site;
+            _overviewPanel.Visibility = Visibility.Collapsed;
+            _detailPanel.Visibility = Visibility.Visible;
+            _detailCameras.ItemsSource = null;
+            _detailCameras.SetBinding(ItemsControl.ItemsSourceProperty,
+                new Binding(nameof(MonitoredSite.CamerasView)) { Source = site });
+            RefreshDetailHeader();
+            _activityTitle.Text = site.Name;
+            _activityView.Refresh();
+        }
+
+        private void RefreshDetailHeader()
+        {
+            if (_selectedSite == null)
+                return;
+            _detailTitle.Text = _selectedSite.Name;
+            _detailDot.Fill = _selectedSite.LevelBrush;
+            _detailSummary.Text =
+                $"{_selectedSite.CamerasUp} of {_selectedSite.CamerasTotal} cameras online  ·  {_selectedSite.StatusSummary}";
+        }
+
+        private void BackClicked(object sender, RoutedEventArgs e)
+        {
+            _selectedSite = null;
+            _detailPanel.Visibility = Visibility.Collapsed;
+            _overviewPanel.Visibility = Visibility.Visible;
+            _activityTitle.Text = "Recent Activity";
+            _activityView.Refresh();
+        }
+
+        #endregion
     }
 }

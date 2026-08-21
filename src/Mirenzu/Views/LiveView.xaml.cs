@@ -76,6 +76,11 @@ namespace Mirenzu.Views
             _grid.SetGrid((int)_rowsCombo.SelectedItem, (int)_colsCombo.SelectedItem);
         }
 
+        private void FullscreenClicked(object sender, RoutedEventArgs e)
+        {
+            (Window.GetWindow(this) as MainWindow)?.ToggleFullscreen();
+        }
+
         private void SaveViewClicked(object sender, RoutedEventArgs e)
         {
             var dialog = new Windows.TextPromptWindow("Save view", "View name:")

@@ -29,17 +29,24 @@
             <TextBox x:Name="_jumpBox" Width="140" Margin="6,0,0,0" FontSize="12"
                      ToolTip="yyyy-MM-dd HH:mm (local time)" KeyDown="JumpBoxKeyDown"/>
             <Button Content="Go" Padding="10,3" Margin="6,0,0,0" Click="JumpClicked"/>
-            <Button x:Name="_bookmarkButton" Content="&#xE8A4;" FontFamily="Segoe MDL2 Assets" Padding="8,3"
-                    Margin="10,0,0,0" ToolTip="Bookmark the selected camera at the current playback time"
+            <Button x:Name="_bookmarkButton" Content="&#xE8A4;" Style="{StaticResource IconGhostButton}"
+                    Foreground="{StaticResource TextBrush}" Margin="10,0,0,0"
+                    ToolTip="Bookmark the selected camera at the current playback time"
                     Click="BookmarkClicked"/>
         </StackPanel>
 
         <Grid Grid.Column="2" Margin="10,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="16"/>
+            </Grid.RowDefinitions>
             <Canvas x:Name="_sequenceCanvas" Height="6" VerticalAlignment="Center" Margin="7,14,7,0"
                     SizeChanged="SequenceCanvasSized" IsHitTestVisible="False"/>
             <Slider x:Name="_timeline" VerticalAlignment="Center"
                     Minimum="0" Maximum="1000" LargeChange="50"
                     Thumb.DragStarted="TimelineDragStarted" Thumb.DragCompleted="TimelineDragCompleted"/>
+            <Canvas x:Name="_ticksCanvas" Grid.Row="1" Margin="7,0" ClipToBounds="False"
+                    SizeChanged="TicksCanvasSized"/>
         </Grid>
 
         <TextBlock x:Name="_timeText" Grid.Column="3" VerticalAlignment="Center" MinWidth="160" TextAlignment="Right"/>
