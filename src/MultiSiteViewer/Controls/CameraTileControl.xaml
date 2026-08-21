@@ -1,0 +1,27 @@
+<UserControl x:Class="MultiSiteViewer.Controls.CameraTileControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MouseLeftButtonDown="TileClicked">
+    <Border x:Name="_border" BorderThickness="2" BorderBrush="#404040" Background="#1E1E1E" Margin="2">
+        <Grid>
+            <Grid x:Name="_viewerHost"/>
+
+            <!-- empty state -->
+            <Button x:Name="_emptyButton" Content="+  Add camera" FontSize="14"
+                    Background="Transparent" Foreground="#A0A0A0" BorderThickness="0"
+                    Click="PickCameraClicked"/>
+
+            <!-- error state -->
+            <TextBlock x:Name="_errorText" Visibility="Collapsed" Foreground="OrangeRed"
+                       TextWrapping="Wrap" TextAlignment="Center"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10"/>
+
+            <!-- hover actions -->
+            <StackPanel x:Name="_hoverActions" Orientation="Horizontal" HorizontalAlignment="Right"
+                        VerticalAlignment="Top" Margin="0,4,4,0" Visibility="Collapsed">
+                <Button Content="&#x21BB;" ToolTip="Replace camera" Width="24" Height="24" Click="PickCameraClicked"/>
+                <Button Content="&#x2715;" ToolTip="Close camera" Width="24" Height="24" Margin="4,0,0,0" Click="CloseCameraClicked"/>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
