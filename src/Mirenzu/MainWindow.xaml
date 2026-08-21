@@ -9,14 +9,31 @@
         <!-- ===== top bar ===== -->
         <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Height="52">
-            <DockPanel Margin="12,0">
-                <!-- wordmark -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center" Width="228">
-                    <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource AccentBrush}">
-                        <TextBlock Text="M" Foreground="White" FontWeight="Bold" FontSize="14"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <TextBlock Text="MIRENZU" FontSize="16" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            <DockPanel Margin="10,0">
+                <!-- hamburger + wordmark -->
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Canvas Width="26" Height="26" Margin="4,0,0,0">
+                        <Canvas.Resources>
+                            <PathGeometry x:Key="Blade" Figures="M 25.2,13 L 21.5,21.8 L 15.2,18 L 18.2,14.9 Z"/>
+                        </Canvas.Resources>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}"/>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}">
+                            <Path.RenderTransform><RotateTransform CenterX="13" CenterY="13" Angle="60"/></Path.RenderTransform>
+                        </Path>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}">
+                            <Path.RenderTransform><RotateTransform CenterX="13" CenterY="13" Angle="120"/></Path.RenderTransform>
+                        </Path>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}">
+                            <Path.RenderTransform><RotateTransform CenterX="13" CenterY="13" Angle="180"/></Path.RenderTransform>
+                        </Path>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}">
+                            <Path.RenderTransform><RotateTransform CenterX="13" CenterY="13" Angle="240"/></Path.RenderTransform>
+                        </Path>
+                        <Path Data="{StaticResource Blade}" Fill="{StaticResource BrandGradient}">
+                            <Path.RenderTransform><RotateTransform CenterX="13" CenterY="13" Angle="300"/></Path.RenderTransform>
+                        </Path>
+                    </Canvas>
+                    <TextBlock x:Name="_wordmark" Text="MIRENZU" FontSize="16" FontWeight="Bold" Margin="9,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
                 <!-- status pill -->
@@ -36,52 +53,99 @@
                     <DockPanel Margin="12,0">
                         <TextBlock Text="Ctrl+K" DockPanel.Dock="Right" Style="{StaticResource DimText}"
                                    FontSize="11" VerticalAlignment="Center"/>
-                        <TextBlock Text="&#x1F50D;  Search cameras, views, commands..." Style="{StaticResource DimText}"
-                                   FontSize="12.5" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,8,0"/>
+                            <TextBlock Text="Search cameras, views, commands..." Style="{StaticResource DimText}"
+                                       FontSize="12.5" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </DockPanel>
                 </Border>
             </DockPanel>
         </Border>
 
         <!-- ===== sidebar ===== -->
-        <Border DockPanel.Dock="Left" Width="228" Background="{StaticResource PanelBrush}"
+        <Border DockPanel.Dock="Left" x:Name="_sidebar" Width="228" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Bottom" x:Name="_sidebarVersion" Style="{StaticResource DimText}"
-                           FontSize="10.5" Margin="16,6,12,10"/>
+                <DockPanel DockPanel.Dock="Bottom" Margin="12,6,8,8" LastChildFill="False">
+                    <TextBlock x:Name="_sidebarVersion" Style="{StaticResource DimText}"
+                               FontSize="10.5" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                    <Button x:Name="_sidebarToggle" DockPanel.Dock="Right" Style="{StaticResource GhostButton}"
+                            FontFamily="Segoe MDL2 Assets" FontSize="13" Content="&#xE76B;" Padding="7,5"
+                            ToolTip="Collapse sidebar" Click="SidebarToggleClicked"/>
+                </DockPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,10,0,0">
-                        <RadioButton x:Name="_navLive" Style="{StaticResource NavItem}" GroupName="Nav" IsChecked="True"
-                                     Content="&#x25A6;  Live" Checked="NavChanged"/>
-                        <RadioButton x:Name="_navPlayback" Style="{StaticResource NavItem}" GroupName="Nav"
-                                     Content="&#x23F1;  Playback" Checked="NavChanged"/>
-                        <RadioButton x:Name="_navMonitor" Style="{StaticResource NavItem}" GroupName="Nav"
-                                     Content="&#x2661;  Monitor" Checked="NavChanged"/>
-                        <RadioButton x:Name="_navSettings" Style="{StaticResource NavItem}" GroupName="Nav"
-                                     Content="&#x2699;  Settings" Checked="NavChanged"/>
+                        <RadioButton x:Name="_navLive" Style="{StaticResource NavItem}" GroupName="Nav" IsChecked="True" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblLive" Text="Live" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="_navPlayback" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE81C;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblPlayback" Text="Playback" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="_navMonitor" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblMonitor" Text="Monitor" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="_navSettings" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblSettings" Text="Settings" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
 
-                        <TextBlock Text="VIEWS" Style="{StaticResource SectionHeader}"/>
-                        <ListBox x:Name="_viewsList" DisplayMemberPath="Name" Margin="8,0"
-                                 MouseLeftButtonUp="ViewClicked"/>
-                        <TextBlock x:Name="_noViewsHint" Text="Save a layout from the Live tab"
-                                   Style="{StaticResource DimText}" FontSize="11" Margin="18,2,12,0"/>
+                        <StackPanel x:Name="_sections">
+                            <Expander>
+                                <Expander.Header>
+                                    <TextBlock Text="VIEWS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                </Expander.Header>
+                                <StackPanel>
+                                    <ListBox x:Name="_viewsList" DisplayMemberPath="Name" Margin="8,0"
+                                             MouseLeftButtonUp="ViewClicked"/>
+                                    <TextBlock x:Name="_noViewsHint" Text="Save a layout from the Live tab"
+                                               Style="{StaticResource DimText}" FontSize="11" Margin="18,2,12,0"/>
+                                </StackPanel>
+                            </Expander>
 
-                        <TextBlock Text="FAVORITES" Style="{StaticResource SectionHeader}"/>
-                        <ListBox x:Name="_favoritesList" DisplayMemberPath="Name" Margin="8,0"
-                                 MouseLeftButtonUp="FavoriteClicked"/>
+                            <Expander>
+                                <Expander.Header>
+                                    <TextBlock Text="FAVORITES" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                </Expander.Header>
+                                <ListBox x:Name="_favoritesList" DisplayMemberPath="Name" Margin="8,0"
+                                         MouseLeftButtonUp="FavoriteClicked"/>
+                            </Expander>
 
-                        <TextBlock Text="SITES" Style="{StaticResource SectionHeader}"/>
-                        <TreeView x:Name="_siteTree" Margin="8,0,8,10" ItemsSource="{Binding Sites}">
-                            <TreeView.ItemTemplate>
-                                <HierarchicalDataTemplate DataType="{x:Type vm:SiteNodeViewModel}" ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7"
-                                                 Fill="{Binding StatusBrush}" Margin="0,0,7,0"/>
-                                        <TextBlock Text="{Binding Name}" FontSize="12.5"/>
-                                    </StackPanel>
-                                </HierarchicalDataTemplate>
-                            </TreeView.ItemTemplate>
-                        </TreeView>
+                            <Expander>
+                                <Expander.Header>
+                                    <TextBlock Text="SITES &amp; CAMERAS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                </Expander.Header>
+                                <TreeView x:Name="_siteTree" Margin="8,0,8,10" ItemsSource="{Binding Sites}"
+                                          MouseDoubleClick="SiteTreeDoubleClick">
+                                    <TreeView.Resources>
+                                        <HierarchicalDataTemplate DataType="{x:Type vm:SiteNodeViewModel}" ItemsSource="{Binding TreeItems}">
+                                            <StackPanel Orientation="Horizontal" ToolTip="{Binding StatusText}">
+                                                <Ellipse Style="{StaticResource StatusDot}" Width="7" Height="7"
+                                                         Fill="{Binding StatusBrush}" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12.5"/>
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                        <DataTemplate DataType="{x:Type vm:CameraNodeViewModel}">
+                                            <StackPanel Orientation="Horizontal" ToolTip="Double-click to show in selected tile">
+                                                <TextBlock Text="&#xE722;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </TreeView.Resources>
+                                </TreeView>
+                            </Expander>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

@@ -25,6 +25,8 @@ namespace Mirenzu
 
             VideoOS.Platform.SDK.Environment.Initialize();
             VideoOS.Platform.SDK.UI.Environment.Initialize();
+            // keep configuration fresh after login so cameras/streams appear without relogin
+            VideoOS.Platform.SDK.Environment.Properties.ConfigurationRefreshIntervalInMs = 5000;
         }
 
         /// <summary>Carries settings forward from the pre-rebrand "MultiSiteViewer" folder.</summary>

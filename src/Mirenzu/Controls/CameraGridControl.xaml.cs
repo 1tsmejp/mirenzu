@@ -42,16 +42,21 @@ namespace Mirenzu.Controls
             InitializeComponent();
         }
 
+        private FQID _playbackControllerFqid;
+
         public void Initialize(Workspace workspace, FQID playbackControllerFqid)
         {
             _workspace = workspace;
+            _playbackControllerFqid = playbackControllerFqid;
             for (int i = 0; i < MaxTiles; i++)
             {
                 var tile = new CameraTileControl
                 {
                     SiteNameResolver = ResolveSiteName,
                     IsFavorite = id => _workspace.IsFavorite(id),
-                    ToggleFavorite = item => _workspace.ToggleFavorite(item)
+                    ToggleFavorite = item => _workspace.ToggleFavorite(item),
+                    // playback tiles anchor bookmarks at the playback cursor; live tiles use "now"
+                    BookmarkTimeProvider = () => playbackControllerFqid != null ? _workspace.Playback.LastTimeUtc : null
                 };
                 tile.Setup(playbackControllerFqid);
                 tile.SetCarouselInterval(_workspace.Settings.TileCarouselSeconds);
@@ -202,6 +207,9 @@ namespace Mirenzu.Controls
         {
             if (tile.Camera != null)
                 tile.UpdateHealth(_workspace.Monitoring.GetCameraLevel(tile.Camera.FQID.ObjectId));
+            // a freshly connected playback tile must be told the controller's mode again
+            if (_playbackControllerFqid != null && tile.Camera != null)
+                _workspace.Playback.EnsurePlaybackMode();
             if (tile == _selectedTile)
             {
                 UpdatePtzPanel();

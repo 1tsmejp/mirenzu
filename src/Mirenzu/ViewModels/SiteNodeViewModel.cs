@@ -55,8 +55,28 @@ namespace Mirenzu.ViewModels
 
         public ObservableCollection<SiteNodeViewModel> Children { get; } = new ObservableCollection<SiteNodeViewModel>();
 
+        /// <summary>What the sidebar tree renders under this site: child sites first, then cameras.</summary>
+        public ObservableCollection<object> TreeItems { get; } = new ObservableCollection<object>();
+
+        /// <summary>Rebuild TreeItems from Children plus the given camera items.</summary>
+        public void SetTreeCameras(System.Collections.Generic.IEnumerable<Item> cameras)
+        {
+            TreeItems.Clear();
+            foreach (var child in Children)
+                TreeItems.Add(child);
+            foreach (var cam in cameras)
+                TreeItems.Add(new CameraNodeViewModel { Name = cam.Name, Item = cam });
+        }
+
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged([CallerMemberName] string name = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
+    /// <summary>Leaf camera entry in the sidebar site tree; double-click assigns it to the selected tile.</summary>
+    public class CameraNodeViewModel
+    {
+        public string Name { get; set; }
+        public Item Item { get; set; }
     }
 }

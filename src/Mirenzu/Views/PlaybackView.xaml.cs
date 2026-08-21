@@ -28,9 +28,7 @@ namespace Mirenzu.Views
             _grid.SelectionChanged += (s, e) => SyncSequenceCamera();
             _playbackBar.Attach(workspace.Playback);
             _playbackBar.SetDefaultWindowHours(workspace.Settings.PlaybackDefaultWindowHours);
-            // The shared controller lives in playback mode for the life of the app;
-            // live tiles are unaffected (they follow the untouched global live mode).
-            workspace.Playback.SetPlaybackMode(true);
+            _playbackBar.BookmarkRequested += (s, e) => _grid.SelectedTile?.CreateBookmarkInteractive();
         }
 
         public void LoadLayout(ViewLayout layout)
@@ -41,8 +39,20 @@ namespace Mirenzu.Views
 
         public void OnShown()
         {
+            // must be re-asserted whenever the tab (and its freshly reconnected tiles) shows
+            _workspace.Playback.EnsurePlaybackMode();
             _playbackBar.ResetWindow();
             SyncSequenceCamera();
+        }
+
+        /// <summary>Mirror the Live grid's cameras into this grid (used when arriving with an empty playback wall).</summary>
+        public void AdoptLayout(ViewLayout layout)
+        {
+            if (_grid.CountAssignedTiles() == 0)
+            {
+                _grid.ApplyLayout(layout);
+                SyncGridButtons();
+            }
         }
 
         private void SyncSequenceCamera()

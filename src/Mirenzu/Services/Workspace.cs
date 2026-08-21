@@ -85,7 +85,40 @@ namespace Mirenzu.Services
         {
             if (node.Status == ViewModels.SiteStatus.Connected)
                 StartMonitoringTree(node);
+            RefreshCameraTree();
             SiteConnected?.Invoke(node);
+        }
+
+        /// <summary>
+        /// Fills each site node's TreeItems with its cameras. Safe to call repeatedly;
+        /// configuration loads lazily so this reruns on a settle timer after connect.
+        /// </summary>
+        public void RefreshCameraTree()
+        {
+            List<Item> allCameras;
+            try
+            {
+                allCameras = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Camera tree refresh: " + ex.Message);
+                return;
+            }
+            foreach (var root in Sites)
+                RefreshCameraTreeNode(root, allCameras);
+        }
+
+        private void RefreshCameraTreeNode(SiteNodeViewModel node, List<Item> allCameras)
+        {
+            if (node.Item != null)
+            {
+                var serverId = node.Item.FQID.ServerId.Id;
+                node.SetTreeCameras(allCameras.Where(c => c.FQID.ServerId.Id == serverId)
+                                              .OrderBy(c => c.Name));
+            }
+            foreach (var child in node.Children)
+                RefreshCameraTreeNode(child, allCameras);
         }
 
         private void StartMonitoringTree(SiteNodeViewModel node)

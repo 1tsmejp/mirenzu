@@ -37,6 +37,8 @@ namespace Mirenzu.Views
             _viewInterval.SelectedItem = _viewInterval.Items.Cast<int>().Contains(workspace.Settings.ViewCarouselSeconds)
                 ? workspace.Settings.ViewCarouselSeconds : 30;
             _motionCheck.IsChecked = workspace.Settings.ShowMotionInActivity;
+            _fullscreenCheck.IsChecked = workspace.Settings.LaunchFullscreen;
+            _diagnosticsCheck.IsChecked = workspace.Settings.DiagnosticsOverlay;
             RefreshStartupViews();
 
             _versionText.Text = "Version " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0");
@@ -65,9 +67,12 @@ namespace Mirenzu.Views
             if (_viewInterval.SelectedItem is int view)
                 _workspace.Settings.ViewCarouselSeconds = view;
             _workspace.Settings.ShowMotionInActivity = _motionCheck.IsChecked == true;
+            _workspace.Settings.LaunchFullscreen = _fullscreenCheck.IsChecked == true;
+            _workspace.Settings.DiagnosticsOverlay = _diagnosticsCheck.IsChecked == true;
             _workspace.Settings.StartupViewName = _startupView.SelectedItem as string == "(none)"
                 ? null : _startupView.SelectedItem as string;
             _workspace.SaveSettings();
+            (Window.GetWindow(this) as MainWindow)?.ApplyDiagnosticsOverlay();
             SettingsApplied?.Invoke(this, EventArgs.Empty);
         }
 

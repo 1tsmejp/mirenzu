@@ -60,7 +60,46 @@ namespace Mirenzu.Controls
             _timeline.Value = _timeline.Maximum;
             _timeText.Text = "";
             _speedText.Text = "";
+            if (string.IsNullOrWhiteSpace(_jumpBox.Text))
+                _jumpBox.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             ReloadSequences();
+        }
+
+        /// <summary>Jump to a typed local date/time; re-centers the window around it if outside.</summary>
+        private void JumpClicked(object sender, RoutedEventArgs e)
+        {
+            if (!DateTime.TryParse(_jumpBox.Text, out var local))
+            {
+                _jumpBox.Text = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+                return;
+            }
+            var utc = DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime();
+            if (utc < _windowStartUtc || utc > _windowEndUtc)
+            {
+                var half = TimeSpan.FromTicks((_windowEndUtc - _windowStartUtc).Ticks / 2);
+                _windowStartUtc = utc - half;
+                _windowEndUtc = utc + half;
+                ReloadSequences();
+            }
+            _playback.GoTo(utc);
+            _speedText.Text = "";
+        }
+
+        private void JumpBoxKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                JumpClicked(sender, null);
+                e.Handled = true;
+            }
+        }
+
+        /// <summary>Bookmark hook filled by PlaybackView (needs the selected tile's camera).</summary>
+        public event EventHandler BookmarkRequested;
+
+        private void BookmarkClicked(object sender, RoutedEventArgs e)
+        {
+            BookmarkRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void WindowChanged(object sender, SelectionChangedEventArgs e)

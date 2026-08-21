@@ -56,12 +56,40 @@ namespace Mirenzu
 
             _sidebarVersion.Text = "MIRENZU " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
 
+            if (_workspace.Settings.LaunchFullscreen)
+                EnterFullscreen();
+            ApplyDiagnosticsOverlay();
+
             await _workspace.ConnectSavedAsync();
 
             // startup view
             var startup = _workspace.ViewLayouts.FirstOrDefault(v => v.Name == _workspace.Settings.StartupViewName);
             if (startup != null)
                 _liveView.LoadLayout(startup);
+
+            // configuration loads lazily; sweep again once things settle
+            var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            settle.Tick += (s2, e2) =>
+            {
+                settle.Stop();
+                _workspace.RefreshCameraTree();
+                _workspace.Monitoring.RefreshAllCaches();
+            };
+            settle.Start();
+        }
+
+        public void ApplyDiagnosticsOverlay()
+        {
+            try
+            {
+                EnvironmentManager.Instance.EnvironmentOptions["PlayerDiagnosticLevel"] =
+                    _workspace.Settings.DiagnosticsOverlay ? "3" : "0";
+                EnvironmentManager.Instance.FireEnvironmentOptionsChangedEvent();
+            }
+            catch (Exception ex)
+            {
+                App.Log("Diagnostics overlay: " + ex.Message);
+            }
         }
 
         private void OnClosed(object sender, EventArgs e)
@@ -102,8 +130,68 @@ namespace Mirenzu
             _liveView.Grid.SetActive(next == _liveView);
             _playbackView.Grid.SetActive(next == _playbackView);
             if (next == _playbackView)
+            {
+                // continuity: an empty playback wall adopts whatever Live is showing
+                if (_playbackView.Grid.CountAssignedTiles() == 0 && _liveView.Grid.CountAssignedTiles() > 0)
+                    _playbackView.AdoptLayout(_liveView.Grid.CaptureLayout("~live~"));
                 _playbackView.OnShown();
+            }
+            if (next == _monitorView)
+                _workspace.Monitoring.RefreshAllCaches();
         }
+
+        #region Sidebar collapse / fullscreen
+
+        private bool _sidebarCollapsed;
+        private bool _isFullscreen;
+        private WindowState _priorState;
+        private WindowStyle _priorStyle;
+
+        private void SidebarToggleClicked(object sender, RoutedEventArgs e)
+        {
+            _sidebarCollapsed = !_sidebarCollapsed;
+            _sidebar.Width = _sidebarCollapsed ? 56 : 228;
+            var vis = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
+            _sections.Visibility = vis;
+            _sidebarVersion.Visibility = vis;
+            _lblLive.Visibility = vis;
+            _lblPlayback.Visibility = vis;
+            _lblMonitor.Visibility = vis;
+            _lblSettings.Visibility = vis;
+            _sidebarToggle.Content = _sidebarCollapsed ? "" : ""; // » to expand, « to collapse
+            _sidebarToggle.ToolTip = _sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
+        }
+
+        public void ToggleFullscreen()
+        {
+            if (!_isFullscreen)
+                EnterFullscreen();
+            else
+                ExitFullscreen();
+        }
+
+        private void EnterFullscreen()
+        {
+            if (_isFullscreen) return;
+            _priorState = WindowState;
+            _priorStyle = WindowStyle;
+            _isFullscreen = true;
+            WindowState = WindowState.Normal; // reset so Maximized recalculates over the taskbar
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+
+        private void ExitFullscreen()
+        {
+            if (!_isFullscreen) return;
+            _isFullscreen = false;
+            WindowStyle = _priorStyle;
+            ResizeMode = ResizeMode.CanResize;
+            WindowState = _priorState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        }
+
+        #endregion
 
         private void SwitchTab(int index)
         {
@@ -137,6 +225,17 @@ namespace Mirenzu
                 _liveView.LoadLayout(layout);
             }
             _viewsList.SelectedItem = null;
+        }
+
+        private void SiteTreeDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_siteTree.SelectedItem is ViewModels.CameraNodeViewModel camera && camera.Item != null)
+            {
+                var grid = ActiveGrid;
+                if (grid == null) { SwitchTab(0); grid = _liveView.Grid; }
+                grid.AssignToSelected(camera.Item);
+                e.Handled = true;
+            }
         }
 
         private void FavoriteClicked(object sender, MouseButtonEventArgs e)
@@ -239,6 +338,12 @@ namespace Mirenzu
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.F11)
+            {
+                ToggleFullscreen();
+                e.Handled = true;
+                return;
+            }
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.K)
             {
                 OpenPalette();
@@ -277,6 +382,11 @@ namespace Mirenzu
                     if (grid != null && grid.IsMaximized)
                     {
                         grid.RestoreFromMaximize();
+                        e.Handled = true;
+                    }
+                    else if (_isFullscreen)
+                    {
+                        ExitFullscreen();
                         e.Handled = true;
                     }
                     break;

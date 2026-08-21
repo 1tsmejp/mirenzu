@@ -45,6 +45,9 @@ namespace Mirenzu.Services
             PlaybackControllerFQID = null;
         }
 
+        /// <summary>Last playback-cursor time reported by the controller (UTC), if any.</summary>
+        public DateTime? LastTimeUtc { get; private set; }
+
         public void SetPlaybackMode(bool playback)
         {
             IsPlaybackMode = playback;
@@ -54,8 +57,24 @@ namespace Mirenzu.Services
                 PlaybackControllerFQID);
         }
 
+        /// <summary>
+        /// Re-asserts playback mode on the shared controller. The mode command only
+        /// affects controls connected at the time it is sent, so this must run every
+        /// time the playback grid gains tiles or becomes visible - not just once.
+        /// </summary>
+        public void EnsurePlaybackMode()
+        {
+            if (PlaybackControllerFQID == null)
+                return;
+            IsPlaybackMode = true;
+            EnvironmentManager.Instance.SendMessage(
+                new Message(MessageId.System.ModeChangeCommand, Mode.ClientPlayback),
+                PlaybackControllerFQID);
+        }
+
         public double PlayForward()
         {
+            EnsurePlaybackMode();
             _speed = _speed == 0 ? 1.0 : _speed * 2;
             SendPlayback(new PlaybackCommandData { Command = PlaybackData.PlayForward, Speed = _speed });
             return _speed;
@@ -63,6 +82,7 @@ namespace Mirenzu.Services
 
         public double PlayReverse()
         {
+            EnsurePlaybackMode();
             _speed = _speed == 0 ? 1.0 : _speed * 2;
             SendPlayback(new PlaybackCommandData { Command = PlaybackData.PlayReverse, Speed = _speed });
             return _speed;
@@ -70,12 +90,14 @@ namespace Mirenzu.Services
 
         public void Stop()
         {
+            EnsurePlaybackMode();
             _speed = 0;
             SendPlayback(new PlaybackCommandData { Command = PlaybackData.PlayStop });
         }
 
         public void GoTo(DateTime utcTime)
         {
+            EnsurePlaybackMode();
             _speed = 0;
             SendPlayback(new PlaybackCommandData { Command = PlaybackData.Goto, DateTime = utcTime });
         }
@@ -93,6 +115,7 @@ namespace Mirenzu.Services
                 sender.ObjectId == PlaybackControllerFQID.ObjectId &&
                 message.Data is DateTime time)
             {
+                LastTimeUtc = time;
                 CurrentTimeChanged?.Invoke(time);
             }
             return null;

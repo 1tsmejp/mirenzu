@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,15 +11,15 @@ using Mirenzu.Models;
 using Mirenzu.Services;
 using VideoOS.Platform;
 using VideoOS.Platform.Client;
+using VideoOS.Platform.Data;
 using VideoOS.Platform.UI;
 
 namespace Mirenzu.Controls
 {
     /// <summary>
-    /// One cell of a camera grid. Holds an ordered camera rotation (a single
-    /// camera is just a rotation of one); shows the active camera in an
-    /// ImageViewerWpfControl with Mirenzu-styled overlays. Unresolvable saved
-    /// cameras render a labeled placeholder until their site connects.
+    /// One cell of a camera grid: an ImageViewerWpfControl with Mirenzu overlays,
+    /// an ordered camera rotation, per-tile stream selection (explicit stream or
+    /// Milestone adaptive streaming), bookmarks, and a hover control bar.
     /// </summary>
     public partial class CameraTileControl : UserControl
     {
@@ -29,6 +30,8 @@ namespace Mirenzu.Controls
         private FQID _playbackControllerFqid;
         private bool _connected;
         private readonly DispatcherTimer _carouselTimer = new DispatcherTimer();
+        private Guid _streamOverride = Guid.Empty; // Guid.Empty = server default
+        private bool _adaptiveStreaming;
 
         public Item Camera => _activeIndex < _cameras.Count ? _cameras[_activeIndex] : null;
         public IReadOnlyList<Item> Cameras => _cameras;
@@ -40,11 +43,11 @@ namespace Mirenzu.Controls
             Camera.Properties.ContainsKey("PTZ") &&
             string.Compare(Camera.Properties["PTZ"], "Yes", true) == 0;
 
-        /// <summary>Site-name lookup for the breadcrumb; supplied by the grid.</summary>
         public Func<Item, string> SiteNameResolver { get; set; }
-        /// <summary>Favorite state lookup + toggle; supplied by the grid.</summary>
         public Func<Guid, bool> IsFavorite { get; set; }
         public Action<Item> ToggleFavorite { get; set; }
+        /// <summary>Supplies the bookmark anchor time (playback grids return the cursor time; null = now).</summary>
+        public Func<DateTime?> BookmarkTimeProvider { get; set; }
 
         public event EventHandler TileSelected;
         public event EventHandler CameraChanged;
@@ -53,9 +56,9 @@ namespace Mirenzu.Controls
         public CameraTileControl()
         {
             InitializeComponent();
-            MouseEnter += (s, e) => _hoverActions.Visibility = IsEmpty ? Visibility.Collapsed : Visibility.Visible;
-            MouseLeave += (s, e) => _hoverActions.Visibility = Visibility.Collapsed;
-            _carouselTimer.Tick += (s, e) => AdvanceCarousel();
+            MouseEnter += (s, e) => _hoverBar.Visibility = IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+            MouseLeave += (s, e) => _hoverBar.Visibility = Visibility.Collapsed;
+            _carouselTimer.Tick += (s, e) => AdvanceCarousel(1);
         }
 
         public void Setup(FQID playbackControllerFqid)
@@ -80,9 +83,7 @@ namespace Mirenzu.Controls
 
         public void UpdateHealth(HealthLevel level)
         {
-            _dot.Fill = level == HealthLevel.Up ? (Brush)FindResource("GreenBrush")
-                      : level == HealthLevel.Down ? (Brush)FindResource("RedBrush")
-                      : (Brush)FindResource("TextDimBrush");
+            _dot.Fill = HealthBrushes.For(level);
         }
 
         #region Assignment
@@ -96,6 +97,8 @@ namespace Mirenzu.Controls
             if (pending != null)
                 _pendingRefs.AddRange(pending);
             _activeIndex = 0;
+            _streamOverride = Guid.Empty;
+            _adaptiveStreaming = false;
             ShowActiveCamera();
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -122,7 +125,6 @@ namespace Mirenzu.Controls
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Retry unresolved saved cameras (called when a site connects).</summary>
         public void RetryPending(Func<CameraRef, Item> resolver)
         {
             if (_pendingRefs.Count == 0)
@@ -157,6 +159,7 @@ namespace Mirenzu.Controls
         {
             _messagePanel.Visibility = Visibility.Collapsed;
             _carouselTimer.Stop();
+            _resolutionText.Text = "";
 
             if (_cameras.Count == 0)
             {
@@ -183,6 +186,7 @@ namespace Mirenzu.Controls
                 if (_viewer == null)
                 {
                     _viewer = new ImageViewerWpfControl();
+                    _viewer.ImageOrPaintInfoChanged += OnImageInfoChanged;
                     _viewerHost.Children.Add(_viewer);
                 }
                 else if (_connected)
@@ -194,6 +198,9 @@ namespace Mirenzu.Controls
                     _viewer.PlaybackControllerFQID = _playbackControllerFqid;
                 _viewer.CameraFQID = item.FQID;
                 _viewer.EnableVisibleHeader = false;
+                _viewer.EnableDigitalZoom = false;
+                _viewer.StreamId = _adaptiveStreaming ? Guid.Empty : _streamOverride;
+                _viewer.AdaptiveStreaming = _adaptiveStreaming;
                 _viewer.Initialize();
                 _viewer.Connect();
                 _connected = true;
@@ -210,6 +217,20 @@ namespace Mirenzu.Controls
                 _carouselTimer.Start();
         }
 
+        private void OnImageInfoChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try
+                {
+                    var size = _viewer.ImageSize;
+                    if (size.Width > 0)
+                        _resolutionText.Text = $"{(int)size.Width}×{(int)size.Height}";
+                }
+                catch { }
+            }));
+        }
+
         private void UpdateOverlays()
         {
             var item = Camera;
@@ -223,21 +244,23 @@ namespace Mirenzu.Controls
             _breadcrumbText.Text = SiteNameResolver?.Invoke(item) ?? "";
             _carouselIndicator.Text = $"{_activeIndex + 1}/{_cameras.Count}";
             _carouselIndicator.Visibility = _cameras.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            bool showNav = _cameras.Count > 1;
+            _prevButton.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
+            _nextButton.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
             bool fav = IsFavorite?.Invoke(item.FQID.ObjectId) == true;
-            _starButton.Content = fav ? "★" : "☆";
-            _starButton.Foreground = fav ? (Brush)FindResource("AmberBrush") : (Brush)FindResource("TextDimBrush");
+            _starButton.Content = fav ? "" : "";
+            _starButton.Foreground = fav ? (Brush)FindResource("AmberBrush") : Brushes.White;
         }
 
-        private void AdvanceCarousel()
+        private void AdvanceCarousel(int step)
         {
             if (_cameras.Count < 2 || !_connected)
                 return;
-            _activeIndex = (_activeIndex + 1) % _cameras.Count;
+            _activeIndex = (_activeIndex + step + _cameras.Count) % _cameras.Count;
             ShowActiveCamera();
             CameraChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Stops streaming without forgetting assignment (hidden tab / hidden tile).</summary>
         public void DisconnectViewer()
         {
             _carouselTimer.Stop();
@@ -257,6 +280,122 @@ namespace Mirenzu.Controls
 
         #endregion
 
+        #region Stream selection
+
+        private void StreamMenuClicked(object sender, RoutedEventArgs e)
+        {
+            var camera = Camera;
+            if (camera == null)
+                return;
+            var menu = new ContextMenu();
+
+            menu.Items.Add(MakeStreamMenuItem("Default stream",
+                isChecked: !_adaptiveStreaming && _streamOverride == Guid.Empty,
+                () => ApplyStream(Guid.Empty, adaptive: false)));
+            menu.Items.Add(MakeStreamMenuItem("Adaptive (fit tile size)",
+                isChecked: _adaptiveStreaming,
+                () => ApplyStream(Guid.Empty, adaptive: true)));
+
+            try
+            {
+                var source = new StreamDataSource(camera);
+                var streams = source.GetTypes();
+                if (streams != null && streams.Count > 0)
+                {
+                    menu.Items.Add(new Separator());
+                    foreach (DataType stream in streams)
+                    {
+                        var id = stream.Id;
+                        string label = stream.Name;
+                        if (stream.Properties.ContainsKey("Default") && stream.Properties["Default"] == "Yes")
+                            label += "  (default)";
+                        menu.Items.Add(MakeStreamMenuItem(label,
+                            isChecked: !_adaptiveStreaming && _streamOverride == id,
+                            () => ApplyStream(id, adaptive: false)));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log("Stream enumeration failed: " + ex.Message);
+            }
+
+            menu.PlacementTarget = _streamButton;
+            menu.IsOpen = true;
+        }
+
+        private MenuItem MakeStreamMenuItem(string header, bool isChecked, Action apply)
+        {
+            var mi = new MenuItem { Header = header, IsCheckable = true, IsChecked = isChecked };
+            mi.Click += (s, e) => apply();
+            return mi;
+        }
+
+        private void ApplyStream(Guid streamId, bool adaptive)
+        {
+            _streamOverride = streamId;
+            _adaptiveStreaming = adaptive;
+            if (_viewer == null || !_connected)
+                return;
+            try
+            {
+                // per ImageViewerClient sample: Disconnect -> set -> Connect, no re-Initialize
+                _viewer.Disconnect();
+                _viewer.StreamId = adaptive ? Guid.Empty : streamId;
+                _viewer.AdaptiveStreaming = adaptive;
+                _viewer.Connect();
+            }
+            catch (Exception ex)
+            {
+                App.Log("Stream switch failed: " + ex.Message);
+            }
+        }
+
+        #endregion
+
+        #region Bookmarks
+
+        private void BookmarkClicked(object sender, RoutedEventArgs e)
+        {
+            CreateBookmarkInteractive();
+        }
+
+        /// <summary>Prompts for a name and creates a bookmark at the tile's anchor time.</summary>
+        public void CreateBookmarkInteractive()
+        {
+            var camera = Camera;
+            if (camera == null)
+                return;
+            DateTime anchor = BookmarkTimeProvider?.Invoke() ?? DateTime.UtcNow;
+            var dialog = new Mirenzu.Windows.TextPromptWindow("Add bookmark",
+                $"Bookmark on {camera.Name} at {anchor.ToLocalTime():g}:", "Bookmark")
+            { Owner = Window.GetWindow(this) };
+            if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.Value))
+                return;
+            string header = dialog.Value.Trim();
+            var fqid = camera.FQID;
+            Task.Run(() =>
+            {
+                try
+                {
+                    BookmarkService.Instance.BookmarkCreate(fqid,
+                        anchor.AddSeconds(-10), anchor, anchor.AddSeconds(20),
+                        $"MIRENZU-{Guid.NewGuid():N}", header, "Created in MIRENZU");
+                }
+                catch (Exception ex)
+                {
+                    App.Log("Bookmark create failed: " + ex.Message);
+                    Dispatcher.BeginInvoke(new Action(() =>
+                        MessageBox.Show(Window.GetWindow(this),
+                            "Could not create bookmark: " + ex.Message +
+                            "\n\n(Bookmarks require XProtect Corporate, Expert or Professional+.)",
+                            "Bookmark")));
+                }
+            });
+        }
+
+        #endregion
+
         #region UI events
 
         private void TileClicked(object sender, MouseButtonEventArgs e)
@@ -269,6 +408,16 @@ namespace Mirenzu.Controls
             if (!IsEmpty)
                 MaximizeRequested?.Invoke(this, EventArgs.Empty);
         }
+
+        private void MaximizeClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (!IsEmpty)
+                MaximizeRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void PrevCameraClicked(object sender, RoutedEventArgs e) { e.Handled = true; AdvanceCarousel(-1); }
+        private void NextCameraClicked(object sender, RoutedEventArgs e) { e.Handled = true; AdvanceCarousel(1); }
 
         private void StarClicked(object sender, RoutedEventArgs e)
         {

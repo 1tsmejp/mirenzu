@@ -55,7 +55,8 @@ namespace Mirenzu.Views
             _g2.IsChecked = _grid.Rows == 2 && _grid.Cols == 2;
             _g3.IsChecked = _grid.Rows == 3 && _grid.Cols == 3;
             _g4.IsChecked = _grid.Rows == 4 && _grid.Cols == 4;
-            _cameraCountText.Text = CountCameras() + " cameras";
+            int count = CountCameras();
+            _cameraCountText.Text = count == 1 ? "1 camera" : count + " cameras";
             _suppressGridEvents = false;
         }
 

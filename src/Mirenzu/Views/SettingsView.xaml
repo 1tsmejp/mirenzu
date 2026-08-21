@@ -55,6 +55,21 @@
                         <TextBlock Text="Show motion events in activity feed" Grid.Row="3" VerticalAlignment="Center"/>
                         <CheckBox x:Name="_motionCheck" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Checked="SettingChanged" Unchecked="SettingChanged"/>
                     </Grid>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Launch in fullscreen" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <CheckBox x:Name="_fullscreenCheck" Grid.Column="1" VerticalAlignment="Center" Margin="0,0,0,8"
+                                  Checked="SettingChanged" Unchecked="SettingChanged"/>
+                        <TextBlock Text="Video diagnostics overlay (FPS/codec on tiles)" Grid.Row="1" VerticalAlignment="Center"/>
+                        <CheckBox x:Name="_diagnosticsCheck" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
+                                  Checked="SettingChanged" Unchecked="SettingChanged"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 

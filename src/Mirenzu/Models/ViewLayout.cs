@@ -26,5 +26,7 @@ namespace Mirenzu.Models
         public string StartupViewName { get; set; }
         public bool ShowMotionInActivity { get; set; } = false;
         public int PlaybackDefaultWindowHours { get; set; } = 24;
+        public bool LaunchFullscreen { get; set; } = false;
+        public bool DiagnosticsOverlay { get; set; } = false;
     }
 }

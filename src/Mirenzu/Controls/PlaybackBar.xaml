@@ -25,6 +25,13 @@
                 <ComboBoxItem Content="24 hours" Tag="24" IsSelected="True"/>
                 <ComboBoxItem Content="7 days" Tag="168"/>
             </ComboBox>
+            <TextBlock Text="Go to" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+            <TextBox x:Name="_jumpBox" Width="140" Margin="6,0,0,0" FontSize="12"
+                     ToolTip="yyyy-MM-dd HH:mm (local time)" KeyDown="JumpBoxKeyDown"/>
+            <Button Content="Go" Padding="10,3" Margin="6,0,0,0" Click="JumpClicked"/>
+            <Button x:Name="_bookmarkButton" Content="&#xE8A4;" FontFamily="Segoe MDL2 Assets" Padding="8,3"
+                    Margin="10,0,0,0" ToolTip="Bookmark the selected camera at the current playback time"
+                    Click="BookmarkClicked"/>
         </StackPanel>
 
         <Grid Grid.Column="2" Margin="10,0">

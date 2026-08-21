@@ -25,7 +25,12 @@ namespace Mirenzu.Services
         public DateTime LastChangeUtc { get; set; }
 
         public string RawState { get => _rawState; set { _rawState = value; OnPropertyChanged(); } }
-        public HealthLevel Level { get => _level; set { _level = value; OnPropertyChanged(); } }
+        public HealthLevel Level
+        {
+            get => _level;
+            set { _level = value; OnPropertyChanged(); OnPropertyChanged(nameof(LevelBrush)); }
+        }
+        public System.Windows.Media.Brush LevelBrush => HealthBrushes.For(Level);
 
         public event PropertyChangedEventHandler PropertyChanged;
         private void OnPropertyChanged([CallerMemberName] string n = null)
@@ -65,8 +70,15 @@ namespace Mirenzu.Services
         public string StatusSummary =>
             !ManagementReachable ? "Server not responding"
             : !EventServerAvailable ? "Monitoring unavailable"
+            : CamerasTotal == 0 ? "Discovering cameras..."
             : CamerasDown > 0 ? $"{CamerasDown} camera(s) offline"
             : "All systems normal";
+
+        /// <summary>Cameras ordered worst-first for the expandable per-site list.</summary>
+        public System.Collections.Generic.IEnumerable<MonitoredItem> CamerasView =>
+            Items.Values.Where(i => i.Kind == VideoOS.Platform.Kind.Camera)
+                 .OrderByDescending(i => i.Level == HealthLevel.Down)
+                 .ThenBy(i => i.Name);
 
         public HealthLevel SiteLevel =>
             !ManagementReachable ? HealthLevel.Down
@@ -83,6 +95,7 @@ namespace Mirenzu.Services
             OnPropertyChanged(nameof(CamerasUp));
             OnPropertyChanged(nameof(StatusSummary));
             OnPropertyChanged(nameof(LevelBrush));
+            OnPropertyChanged(nameof(CamerasView));
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -189,7 +202,7 @@ namespace Mirenzu.Services
                 Name = siteItem.Name,
                 ServerId = siteItem.FQID.ServerId
             };
-            BuildItemCache(site);
+            RefreshItemCache(site);
             Sites.Add(site);
 
             try
@@ -242,21 +255,38 @@ namespace Mirenzu.Services
                 StopSite(site.ServerId.Id);
         }
 
-        private void BuildItemCache(MonitoredSite site)
+        /// <summary>
+        /// Add-only cache refresh. Item lists are often empty right after login
+        /// (configuration loads lazily), so this runs again on snapshots, on a
+        /// heartbeat backoff, and whenever the Monitor tab is shown.
+        /// </summary>
+        public void RefreshItemCache(MonitoredSite site)
         {
             try
             {
+                int before = site.Items.Count;
                 foreach (var cam in Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined)
                              .Where(c => c.FQID.ServerId.Id == site.ServerId.Id))
                     AddToCache(site, cam);
                 foreach (var srv in Configuration.Instance.GetItemsByKind(Kind.Server, ItemHierarchy.SystemDefined)
                              .Where(c => c.FQID.ServerId.Id == site.ServerId.Id))
                     AddToCache(site, srv);
+                if (site.Items.Count != before)
+                {
+                    site.RaiseCountsChanged();
+                    RaiseChanged();
+                }
             }
             catch (Exception ex)
             {
                 App.Log($"Monitoring item cache for {site.Name}: {ex.Message}");
             }
+        }
+
+        public void RefreshAllCaches()
+        {
+            foreach (var site in Sites.ToList())
+                RefreshItemCache(site);
         }
 
         private static void AddToCache(MonitoredSite site, Item item)
@@ -302,6 +332,7 @@ namespace Mirenzu.Services
                 return null;
             _dispatcher.BeginInvoke(new Action(() =>
             {
+                RefreshItemCache(site); // snapshot often arrives before config finished loading
                 foreach (var s in states)
                     ApplyState(site, s.FQID, s.State, addActivity: false);
                 site.RaiseCountsChanged();
@@ -340,7 +371,21 @@ namespace Mirenzu.Services
         {
             Guid key = fqid.ObjectId != Guid.Empty ? fqid.ObjectId : fqid.ServerId.Id;
             if (!site.Items.TryGetValue(key, out var item))
-                return; // not a camera/server we track
+            {
+                // unknown source: resolve lazily so the cache self-heals from live traffic
+                try
+                {
+                    var resolved = Configuration.Instance.GetItem(fqid);
+                    if (resolved != null && (resolved.FQID.Kind == Kind.Camera || resolved.FQID.Kind == Kind.Server))
+                        AddToCache(site, resolved);
+                }
+                catch
+                {
+                    // e.g. item deleted server-side; ignore
+                }
+                if (!site.Items.TryGetValue(key, out item))
+                    return; // still not something we track
+            }
 
             bool isMotion = state.IndexOf("Motion", StringComparison.OrdinalIgnoreCase) >= 0;
             var level = UpStates.Contains(state) ? HealthLevel.Up
@@ -373,8 +418,19 @@ namespace Mirenzu.Services
                 Activity.RemoveAt(Activity.Count - 1);
         }
 
+        private int _heartbeatCount;
+
         private void HeartbeatTick()
         {
+            // every 6th beat (~30s): re-scan configuration for sites still showing no cameras
+            if (++_heartbeatCount % 6 == 0)
+            {
+                _dispatcher.BeginInvoke(new Action(() =>
+                {
+                    foreach (var s in Sites.ToList().Where(s => s.CamerasTotal == 0))
+                        RefreshItemCache(s);
+                }));
+            }
             foreach (var site in Sites.ToList())
             {
                 bool reachable = true;

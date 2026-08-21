@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <None Include="VideoOS.UI.manifest" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
 </Project>
