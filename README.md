@@ -24,8 +24,14 @@ Linear-inspired dark interface. Built on the Milestone MIP SDK
   three federated-child modes), rotation intervals, startup view, motion-event
   feed toggle.
 - **Command palette** — `Ctrl+K`: fuzzy-search cameras, views, and commands.
+- **Streams** — per-tile stream picker (tile hover bar): default, explicit
+  stream, or Milestone adaptive streaming (fits stream to tile size, live only).
+- **Bookmarks** — from the tile hover bar (live = now, playback = cursor time)
+  or the playback bar; requires XProtect Corporate/Expert/Professional+.
+- **Fullscreen** — `F11` toggle plus a launch-fullscreen setting; sidebar
+  collapses to an icon rail via the chevron in its bottom corner.
 - **Shortcuts** — `1`–`4` switch tabs, arrows move tile selection, `F`
-  maximize, `Esc` restore, `Ctrl+S` save view, `Space` play (Playback tab).
+  maximize, `Esc` restore, `Ctrl+S` save view, `Space` play (Playback tab), `F11` fullscreen.
 - **Favorites** — star cameras from a tile header; one click assigns them from
   the sidebar.
 - Site profiles persist with DPAPI-encrypted passwords
