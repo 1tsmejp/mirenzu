@@ -288,6 +288,35 @@ namespace Mirenzu.Controls
             SelectTile(owner);
         }
 
+        /// <summary>Fills the wall with a camera set (e.g. a device group): picks the
+        /// smallest square grid that fits; overflow becomes the last tile's rotation.</summary>
+        public void FillWithCameras(List<Item> cameras)
+        {
+            if (cameras == null || cameras.Count == 0)
+                return;
+            int dim = 1;
+            while (dim * dim < cameras.Count && dim < MaxDim)
+                dim++;
+            SetGrid(dim, dim);
+            int capacity = dim * dim;
+            for (int i = 0; i < capacity; i++)
+            {
+                if (i < Math.Min(cameras.Count, capacity))
+                {
+                    if (i == capacity - 1 && cameras.Count > capacity)
+                        _tiles[i].SetCameras(cameras.Skip(i).ToList()); // rest rotate in the last tile
+                    else
+                        _tiles[i].SetCamera(cameras[i]);
+                }
+                else
+                {
+                    _tiles[i].ClearCamera();
+                }
+            }
+            SelectTile(_tiles[0]);
+            GridChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         public void AssignToSelected(Item camera)
         {
             var tile = _selectedTile ?? FirstEmptyVisibleTile() ?? _tiles[0];

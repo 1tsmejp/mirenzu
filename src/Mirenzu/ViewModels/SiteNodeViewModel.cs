@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using Mirenzu.Models;
 using VideoOS.Platform;
@@ -80,10 +81,34 @@ namespace Mirenzu.ViewModels
         public Item Item { get; set; }
     }
 
-    /// <summary>Camera-group folder in the sidebar tree (mirrors the item picker's hierarchy).</summary>
+    /// <summary>Camera-group folder in the sidebar tree (mirrors the item picker's hierarchy).
+    /// Double-clicking a group fills the active grid with all cameras beneath it.</summary>
     public class GroupNodeViewModel
     {
         public string Name { get; set; }
         public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
+
+        public System.Collections.Generic.List<Item> CollectCameras()
+        {
+            var result = new System.Collections.Generic.List<Item>();
+            Collect(Items, result);
+            return result;
+        }
+
+        private static void Collect(System.Collections.IEnumerable items, System.Collections.Generic.List<Item> result)
+        {
+            foreach (var entry in items)
+            {
+                if (entry is CameraNodeViewModel cam && cam.Item != null)
+                {
+                    if (!result.Any(c => c.FQID.ObjectId == cam.Item.FQID.ObjectId))
+                        result.Add(cam.Item);
+                }
+                else if (entry is GroupNodeViewModel group)
+                {
+                    Collect(group.Items, result);
+                }
+            }
+        }
     }
 }

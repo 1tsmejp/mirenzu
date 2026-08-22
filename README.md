@@ -1,84 +1,110 @@
 # MIRENZU
 
-Standalone Windows client for viewing and monitoring cameras across multiple
-Milestone XProtect sites (including Milestone Federated Architecture) in one
-Linear-inspired dark interface. Built on the Milestone MIP SDK
-(`MilestoneSystems.VideoOS.Platform.SDK` 26.1.2).
+**Multisite VMS & video operations for Milestone XProtect — one client, every site, no federation required.**
 
-## Features
+MIRENZU is a standalone Windows client built on the Milestone MIP SDK that connects
+directly to any number of XProtect sites — federated or completely independent —
+using each site's own address and credentials. View, play back, monitor, configure
+and report across all of them from a single dark, keyboard-driven interface.
 
-- **Live** — camera wall with preset (1x1–4x4) and custom R×C grids; click a
-  tile to pick a camera from any connected site; double-click (or `F`) to
-  maximize a tile, `Esc` to restore; per-tile camera rotation (add multiple
-  cameras to one tile with the hover **+** button); saveable named layouts
-  ("Views") loadable from the sidebar; automatic view cycling ("Cycle views").
-- **Playback** — independent grid driven by a shared playback controller (all
-  tiles scrub in sync, live tab unaffected): forward/reverse with speed
-  doubling, stop, timeline scrub over a 1h–7d window, and green recording bands
-  on the timeline for the selected tile's camera.
-- **Monitor** — real-time health via each site's Event Server (port 22333):
-  stat cards (sites, cameras, warnings, offline), per-site status cards, and a
-  Recent Activity feed of state changes; management-server heartbeat every 5s.
-  Sites without a reachable Event Server degrade to "Monitoring unavailable".
-- **Settings** — site management (Basic / Windows AD / current-user auth,
-  three federated-child modes), rotation intervals, startup view, motion-event
-  feed toggle.
-- **Command palette** — `Ctrl+K`: fuzzy-search cameras, views, and commands.
-- **Streams** — per-tile stream picker (tile hover bar): default, explicit
-  stream, or Milestone adaptive streaming (fits stream to tile size, live only).
-- **Bookmarks** — from the tile hover bar (live = now, playback = cursor time)
-  or the playback bar; requires XProtect Corporate/Expert/Professional+.
-- **Fullscreen** — `F11` toggle plus a launch-fullscreen setting; sidebar
-  collapses to an icon rail via the chevron in its bottom corner.
-- **Shortcuts** — `1`–`4` switch tabs, arrows move tile selection, `F`
-  maximize, `Esc` restore, `Ctrl+S` save view, `Space` play (Playback tab), `F11` fullscreen.
-- **Favorites** — star cameras from a tile header; one click assigns them from
-  the sidebar.
-- Site profiles persist with DPAPI-encrypted passwords
-  (`%APPDATA%\Mirenzu\sites.json`); layouts, favorites and settings are plain
-  JSON next to it. Sites auto-reconnect at launch; failures show in the tree
-  without blocking anything.
+Unlike the Smart Client, MIRENZU does not need Milestone Federated Architecture to
+aggregate systems: independent sites with separate logins appear side by side in
+one camera tree, one search index, and one video wall.
+
+## Highlights
+
+### Live
+- Video wall with 1×1 – 6×6 presets, custom rows × columns, and **drag-resizable
+  tiles** (span a tile across cells for one-big-many-small patterns)
+- Saveable named **Views**, view cycling, per-tile camera rotation with play/pause
+- Drag & drop cameras from the sidebar; double-click assignment auto-advances to
+  the next empty tile for rapid wall building
+- Per-tile **stream selection** including Milestone adaptive streaming (default),
+  live resolution readout, favorites, and one-click bookmarks
+- **Device groups**: browse them in the sidebar alongside the physical tree,
+  double-click a group to fill the wall with its cameras
+- Fullscreen video-wall mode (`F11`) that hides all chrome — peek the top bar
+  (`Ctrl+T`) or the sidebar (`Ctrl+B`) without leaving it
+
+### Playback
+- Independent playback wall (your live wall keeps running) driven by a shared
+  playback controller — every tile scrubs in sync
+- Timeline with recording bands, clickable time ticks, date/time jump, variable
+  speed forward/reverse, and bookmark creation at the cursor
+
+### Monitor
+- Real-time health across all sites via each site's Event Server: per-site cards,
+  camera up/down counts, critical-events feed, offline drill-down
+- Per-recorder **storage & retention** overview
+- Click any camera to jump straight into its configuration
+
+### Tweak
+- Full camera configuration without opening Management Client: recording
+  settings, live preview, device information (model, serial, MAC, firmware),
+  actual per-stream device settings (FPS / codec / resolution / bitrate) and
+  **stream usage** (default live / recording / playback streams, add streams)
+- **Bulk by model**: group a site's cameras by device model, create matching
+  Milestone camera groups, and apply recording settings to every camera of a
+  model in one action
+
+### Reports
+- Built-in [MilestonePSTools](https://www.milestonepstools.com/) integration:
+  one-click per-user module install, full camera reports and storage-usage
+  summaries rendered in a sortable grid with CSV export
+
+### Everywhere
+- `Ctrl+K` command palette: fuzzy-search every camera, device group, saved view
+  and command across all connected sites
+- Four themes (dark, light, emerald, crimson), custom branding (your logo and
+  product name in the title bar), GPU-accelerated decoding (NVIDIA / Intel)
+- PTZ with speed control, position lock, presets, and native in-video mouse PTZ
+- Site credentials stored DPAPI-encrypted per Windows user; sites auto-reconnect
+  and degrade gracefully when unreachable
 
 ## Requirements
 
-- Windows 10/11 x64 (.NET Framework 4.8 in-box)
-- Network access to the XProtect management server(s); Event Server reachable
-  on 22333 for monitoring features
+- Windows 10/11 x64 (.NET Framework 4.8 — in-box)
+- Network access to each XProtect management server; Event Server port 22333
+  reachable for monitoring; XProtect Corporate/Expert/Professional+ for bookmarks
+- Reports require internet access once, to install MilestonePSTools from the
+  PowerShell Gallery
 
 ## Install
 
-- **MSI**: `dist/Mirenzu-<version>.msi` (upgrades replace the previous
-  MIRENZU/MultiSite Viewer install; Start-menu shortcut; clean uninstall)
-- **Portable**: `dist/Mirenzu-<version>-portable.zip` — extract and run
-  `Mirenzu.exe`
+Grab the MSI (per-machine install, Start-menu shortcut, in-place upgrades) or the
+portable zip (extract and run `Mirenzu.exe`) from the releases page.
 
-## Building (WSL driving the Windows toolchain)
+## Building
+
+Built as an SDK-style .NET Framework 4.7.2 WPF project (the only target the
+Milestone SDK package supports), driven from WSL or any shell that can call the
+Windows toolchain:
 
 ```bash
-build/setup-windows.sh   # once: user-local .NET SDK 8 + WiX v6 (no admin)
+build/setup-windows.sh   # once: user-local .NET SDK 8 + WiX v6 (no admin needed)
 build/build.sh           # Release x64 -> src/Mirenzu/bin/x64/Release/net472/
-build/package.sh         # -> dist/*.msi + *-portable.zip (version from VERSION)
+build/package.sh         # -> dist/Mirenzu-<version>.msi + portable zip
 ```
 
-SDK-style csproj targeting net472 (the only target Milestone's SDK supports),
-built with `dotnet build` + `Microsoft.NETFramework.ReferenceAssemblies`.
-WiX pinned to v6 (v7+ requires the OSMF EULA).
+The version in `VERSION` feeds both the assembly and the MSI. WiX is pinned to
+v6. Configuration lives in `%APPDATA%\Mirenzu\` (sites, views, favorites,
+settings, log).
 
-## Verification status
+## Keyboard reference
 
-Verified without a live site: build, launch, all four tabs render, tab
-switching bounds decoder load (hidden tab grids disconnect), command palette,
-saved-view round trip incl. unresolvable-camera placeholders and startup-view
-load, graceful auto-reconnect failure, MSI extraction + extracted exe launch,
-portable zip. **Requires a live XProtect site**: video rendering, PTZ,
-playback transport and recording bands, monitoring truth (Event Server states,
-camera online/offline), federated enumeration — all exception-guarded to fail
-into visible error states.
+| Keys | Action |
+|---|---|
+| `1`–`6` | Switch tab (Live, Playback, Monitor, Tweak, Reports, Settings) |
+| `Ctrl+K` | Command palette |
+| `F11` / `Esc` | Fullscreen video wall / exit |
+| `Ctrl+T` / `Ctrl+B` | Toggle top bar / sidebar (works in fullscreen) |
+| Arrows | Move tile selection |
+| `F` | Maximize selected tile |
+| `Ctrl+S` | Save current wall as a View |
+| `Space` | Play (Playback tab) |
 
-## Notes
+## License & trademarks
 
-- Log: `%APPDATA%\Mirenzu\app.log` (errors only).
-- Legacy `%APPDATA%\MultiSiteViewer` settings migrate automatically on first run.
-- Monitoring state strings are matched literally ("Enabled", "Not Responding",
-  ...); non-English server locales will show raw states with best-effort
-  health classification.
+Milestone, XProtect and MIP SDK are trademarks of Milestone Systems A/S.
+MIRENZU is an independent integration built on the publicly available MIP SDK
+and is not affiliated with or endorsed by Milestone Systems.

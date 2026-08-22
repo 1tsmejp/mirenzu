@@ -328,6 +328,17 @@ namespace Mirenzu
                 grid.AssignToSelected(camera.Item);
                 e.Handled = true;
             }
+            else if (_siteTree.SelectedItem is ViewModels.GroupNodeViewModel group)
+            {
+                var cameras = group.CollectCameras();
+                if (cameras.Count > 0)
+                {
+                    var grid = ActiveGrid;
+                    if (grid == null) { SwitchTab(0); grid = _liveView.Grid; }
+                    grid.FillWithCameras(cameras);
+                    e.Handled = true;
+                }
+            }
         }
 
         private void FavoriteClicked(object sender, MouseButtonEventArgs e)
@@ -403,6 +414,10 @@ namespace Mirenzu
                 });
             }
 
+            // device groups: selecting one fills the wall with the group's cameras
+            foreach (var site in _workspace.Sites)
+                AddGroupPaletteEntries(entries, site.TreeItems, site.Name);
+
             // every camera across all connected sites (the folder roots must be
             // recursed to reach real cameras), labeled with its site for context
             try
@@ -431,6 +446,36 @@ namespace Mirenzu
             }
 
             new CommandPaletteWindow(entries) { Owner = this }.ShowDialog();
+        }
+
+        private void AddGroupPaletteEntries(List<PaletteEntry> entries, System.Collections.IEnumerable treeItems, string siteName)
+        {
+            foreach (var item in treeItems)
+            {
+                if (item is ViewModels.GroupNodeViewModel group)
+                {
+                    var g = group;
+                    entries.Add(new PaletteEntry
+                    {
+                        Icon = "▣",
+                        Label = g.Name,
+                        Detail = "group · " + siteName,
+                        Action = () =>
+                        {
+                            var cameras = g.CollectCameras();
+                            if (cameras.Count == 0) return;
+                            var grid = ActiveGrid;
+                            if (grid == null) { SwitchTab(0); grid = _liveView.Grid; }
+                            grid.FillWithCameras(cameras);
+                        }
+                    });
+                    AddGroupPaletteEntries(entries, g.Items, siteName); // nested groups
+                }
+                else if (item is ViewModels.SiteNodeViewModel child)
+                {
+                    AddGroupPaletteEntries(entries, child.TreeItems, child.Name);
+                }
+            }
         }
 
         private string FindSiteNameFor(Item camera)
@@ -468,6 +513,19 @@ namespace Mirenzu
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.K)
             {
                 OpenPalette();
+                e.Handled = true;
+                return;
+            }
+            // Ctrl+T / Ctrl+B: peek the top bar / sidebar (handy inside fullscreen video-wall)
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.T)
+            {
+                _topbar.Visibility = _topbar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                e.Handled = true;
+                return;
+            }
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.B)
+            {
+                _sidebar.Visibility = _sidebar.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
                 e.Handled = true;
                 return;
             }

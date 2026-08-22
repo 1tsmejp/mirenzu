@@ -100,7 +100,9 @@ namespace Mirenzu.Services
             List<Item> roots;
             try
             {
-                roots = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.SystemDefined);
+                // Both hierarchies: the physical recorder tree AND user-defined device
+                // groups (incl. groups created by Tweak's bulk-by-model), like the picker
+                roots = Configuration.Instance.GetItemsByKind(Kind.Camera, ItemHierarchy.Both);
             }
             catch (Exception ex)
             {
