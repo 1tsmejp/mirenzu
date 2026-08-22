@@ -128,7 +128,73 @@ namespace Mirenzu.Views
             RefreshDetailHeader();
             _activityTitle.Text = site.Name;
             _activityView.Refresh();
+            _ = LoadStorageAsync(site);
         }
+
+        #region Storage & retention
+
+        public class StorageRow
+        {
+            public string Recorder { get; set; }
+            public string Name { get; set; }
+            public string Extra { get; set; }
+            public string Size { get; set; }
+            public string Retention { get; set; }
+        }
+
+        private readonly Dictionary<Guid, List<StorageRow>> _storageCache = new Dictionary<Guid, List<StorageRow>>();
+
+        private async System.Threading.Tasks.Task LoadStorageAsync(MonitoredSite site)
+        {
+            if (_storageCache.TryGetValue(site.ServerId.Id, out var cached))
+            {
+                _storageList.ItemsSource = cached;
+                _storageStatus.Text = cached.Count == 0 ? "No storage information available." : "";
+                return;
+            }
+            _storageList.ItemsSource = null;
+            _storageStatus.Text = "Loading storage configuration...";
+            var fqid = site.SiteItem.FQID;
+            var rows = await System.Threading.Tasks.Task.Run(() =>
+            {
+                var result = new List<StorageRow>();
+                try
+                {
+                    var management = new VideoOS.Platform.ConfigurationItems.ManagementServer(fqid);
+                    foreach (VideoOS.Platform.ConfigurationItems.RecordingServer recorder in
+                             management.RecordingServerFolder.RecordingServers)
+                    {
+                        foreach (VideoOS.Platform.ConfigurationItems.Storage storage in
+                                 recorder.StorageFolder.Storages)
+                        {
+                            double days = storage.RetainMinutes / 1440.0;
+                            double gb = storage.MaxSize / 1024.0; // MaxSize is in MB
+                            result.Add(new StorageRow
+                            {
+                                Recorder = recorder.Name,
+                                Name = storage.Name,
+                                Extra = (storage.IsDefault ? " (default)" : "") + "  " + storage.DiskPath,
+                                Size = gb >= 1024 ? $"{gb / 1024.0:0.#} TB max" : $"{gb:0.#} GB max",
+                                Retention = days >= 1 ? $"{days:0.#} day retention" : $"{storage.RetainMinutes} min retention"
+                            });
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"Storage info for {fqid.ServerId.ServerHostname}: {ex.Message}");
+                }
+                return result;
+            });
+            _storageCache[site.ServerId.Id] = rows;
+            if (_selectedSite == site)
+            {
+                _storageList.ItemsSource = rows;
+                _storageStatus.Text = rows.Count == 0 ? "No storage information available (requires configuration access)." : "";
+            }
+        }
+
+        #endregion
 
         private void RefreshDetailHeader()
         {

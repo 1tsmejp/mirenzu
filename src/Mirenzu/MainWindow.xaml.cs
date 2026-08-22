@@ -131,6 +131,8 @@ namespace Mirenzu
             _activeView = next;
             if (next == _tweakView)
                 _tweakView.OnShown();
+            else
+                _tweakView.OnHidden(); // stop the config-editor preview stream
 
             // bound decoder load: only the visible tab's grid streams
             _liveView.Grid.SetActive(next == _liveView);

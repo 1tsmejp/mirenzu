@@ -32,6 +32,27 @@ namespace Mirenzu.Views
         public string SiteName { get; set; }
         public Guid Id { get; set; }
         public Camera Config { get; set; }
+        public Hardware HardwareConfig { get; set; }
+    }
+
+    public class InfoRow
+    {
+        public string Key { get; set; }
+        public string Value { get; set; }
+    }
+
+    public class PropRow
+    {
+        public string FullKey { get; set; }
+        public string DisplayKey { get; set; }
+        public string Value { get; set; }
+        public string Original { get; set; }
+    }
+
+    public class StreamGroup
+    {
+        public string Title { get; set; }
+        public List<PropRow> Rows { get; set; } = new List<PropRow>();
     }
 
     /// <summary>
@@ -63,6 +84,8 @@ namespace Mirenzu.Views
         {
             if (!_loaded && !_loading)
                 _ = LoadAsync();
+            else if (_current != null)
+                StartPreview(_current); // resume the preview stopped when the tab was hidden
         }
 
         /// <summary>Jump straight to a camera's editor (e.g. from the Monitor tab).</summary>
@@ -112,7 +135,8 @@ namespace Mirenzu.Views
                                         HardwareName = hardware.Name,
                                         SiteName = name,
                                         Id = id,
-                                        Config = camera
+                                        Config = camera,
+                                        HardwareConfig = hardware
                                     });
                                 }
                             }
@@ -172,6 +196,9 @@ namespace Mirenzu.Views
             _editorTitle.Text = cam.Name;
             _editorSubtitle.Text = $"{cam.SiteName}  ·  {cam.HardwareName}";
             _saveStatus.Text = "";
+            _streamStatus.Text = "";
+            StartPreview(cam);
+            _ = LoadDeviceDetailsAsync(cam);
             try
             {
                 var c = cam.Config;
@@ -273,6 +300,265 @@ namespace Mirenzu.Views
                 ShowStatus(error, error: true);
             }
         }
+
+        #region Live preview
+
+        private VideoOS.Platform.Client.ImageViewerWpfControl _preview;
+        private bool _previewConnected;
+
+        private void StartPreview(TweakCamera cam)
+        {
+            StopPreview();
+            try
+            {
+                var item = Configuration.Instance.GetItem(cam.Id, Kind.Camera);
+                if (item == null)
+                {
+                    _previewStatus.Text = "No live preview available (site not connected)";
+                    _previewStatus.Visibility = Visibility.Visible;
+                    return;
+                }
+                if (_preview == null)
+                {
+                    _preview = new VideoOS.Platform.Client.ImageViewerWpfControl();
+                    _previewHost.Children.Add(_preview);
+                }
+                _preview.CameraFQID = item.FQID;
+                _preview.EnableVisibleHeader = false;
+                _preview.StreamId = Guid.Empty;
+                _preview.AdaptiveStreaming = true; // preview pane is small - let the server pick
+                _preview.Initialize();
+                _preview.Connect();
+                _previewConnected = true;
+                _previewStatus.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                App.Log("Tweak preview: " + ex.Message);
+                _previewStatus.Text = "Preview failed: " + ex.Message;
+                _previewStatus.Visibility = Visibility.Visible;
+            }
+        }
+
+        private void StopPreview()
+        {
+            if (_preview != null && _previewConnected)
+            {
+                try { _preview.Disconnect(); }
+                catch (Exception ex) { App.Log("Tweak preview disconnect: " + ex.Message); }
+                _previewConnected = false;
+            }
+        }
+
+        /// <summary>Called by the shell when the Tweak tab is hidden - stop the preview stream.</summary>
+        public void OnHidden()
+        {
+            StopPreview();
+        }
+
+        #endregion
+
+        #region Device details (hardware info + stream driver settings)
+
+        private DeviceDriverSettings _currentDriverSettings;
+        private List<StreamGroup> _streamGroupsData = new List<StreamGroup>();
+        private int _detailLoadToken;
+
+        private async Task LoadDeviceDetailsAsync(TweakCamera cam)
+        {
+            int token = ++_detailLoadToken;
+            _detailStatus.Text = "Loading device details...";
+            _deviceInfoCard.Visibility = Visibility.Collapsed;
+            _streamsCard.Visibility = Visibility.Collapsed;
+
+            List<InfoRow> info = null;
+            List<StreamGroup> groups = null;
+            DeviceDriverSettings driverSettings = null;
+            string error = null;
+
+            await Task.Run(() =>
+            {
+                // hardware identity: typed fields first, then the driver-settings bag
+                try
+                {
+                    info = new List<InfoRow>();
+                    var hw = cam.HardwareConfig;
+                    if (hw != null)
+                    {
+                        info.Add(new InfoRow { Key = "Hardware", Value = hw.Name });
+                        info.Add(new InfoRow { Key = "Model", Value = hw.Model });
+                        info.Add(new InfoRow { Key = "Address", Value = hw.Address });
+                        info.Add(new InfoRow { Key = "User name", Value = hw.UserName });
+                        info.Add(new InfoRow { Key = "Driver", Value = ShortDriver(hw.HardwareDriverPath) });
+                        info.Add(new InfoRow { Key = "Password last changed", Value = hw.PasswordLastModified.ToLocalTime().ToString("g") });
+                        try
+                        {
+                            foreach (HardwareDriverSettings settings in hw.HardwareDriverSettingsFolder.HardwareDriverSettings)
+                                foreach (var child in settings.HardwareDriverSettingsChildItems)
+                                    AppendPropertyRows(info, child.Properties);
+                        }
+                        catch (Exception ex)
+                        {
+                            App.Log("Hardware driver settings: " + ex.Message);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log("Device info: " + ex.Message);
+                }
+
+                // per-stream device settings (the Management Client 'Settings' numbers)
+                try
+                {
+                    groups = new List<StreamGroup>();
+                    foreach (DeviceDriverSettings settings in cam.Config.DeviceDriverSettingsFolder.DeviceDriverSettings)
+                    {
+                        driverSettings = settings;
+                        int streamNo = 1;
+                        foreach (StreamChildItem stream in settings.StreamChildItems)
+                        {
+                            var group = new StreamGroup { Title = "Video stream " + streamNo++ };
+                            foreach (string key in stream.Properties.KeysFullName)
+                            {
+                                string value = null;
+                                try { value = stream.Properties.GetValue(key); } catch { }
+                                group.Rows.Add(new PropRow
+                                {
+                                    FullKey = key,
+                                    DisplayKey = DisplayKeyOf(key),
+                                    Value = value,
+                                    Original = value
+                                });
+                            }
+                            if (group.Rows.Count > 0)
+                                groups.Add(group);
+                        }
+                        break; // one settings object per camera
+                    }
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                    App.Log("Stream driver settings: " + ex.Message);
+                }
+            });
+
+            if (token != _detailLoadToken)
+                return; // user already switched camera
+
+            if (info != null && info.Count > 0)
+            {
+                _deviceInfoList.ItemsSource = info.Where(r => !string.IsNullOrWhiteSpace(r.Value)).ToList();
+                _deviceInfoCard.Visibility = Visibility.Visible;
+            }
+            _currentDriverSettings = driverSettings;
+            _streamGroupsData = groups ?? new List<StreamGroup>();
+            if (_streamGroupsData.Count > 0)
+            {
+                _streamGroupsList.ItemsSource = _streamGroupsData;
+                _streamsCard.Visibility = Visibility.Visible;
+            }
+            _detailStatus.Text = error != null ? "Some device details unavailable: " + Shorten(error) : "";
+        }
+
+        /// <summary>Adds generic property-bag rows (serial, MAC, firmware, ...) with readable names.</summary>
+        private static void AppendPropertyRows(List<InfoRow> info, ConfigurationApiProperties properties)
+        {
+            foreach (string key in properties.KeysFullName)
+            {
+                string value = null;
+                try { value = properties.GetValue(key); } catch { }
+                if (!string.IsNullOrWhiteSpace(value))
+                    info.Add(new InfoRow { Key = DisplayKeyOf(key), Value = value });
+            }
+        }
+
+        /// <summary>"Stream:0.0.1/FPS/{guid}" -> "FPS"; plain keys pass through.</summary>
+        private static string DisplayKeyOf(string key)
+        {
+            var parts = key.Split('/');
+            var core = parts.Length >= 2 ? parts[parts.Length - 2] : parts[0];
+            return core;
+        }
+
+        private static string ShortDriver(string driverPath)
+        {
+            if (string.IsNullOrEmpty(driverPath))
+                return null;
+            var idx = driverPath.LastIndexOf('[');
+            return idx > 0 ? driverPath.Substring(0, idx).TrimEnd() : driverPath;
+        }
+
+        private async void SaveStreamsClicked(object sender, RoutedEventArgs e)
+        {
+            var settings = _currentDriverSettings;
+            var changed = _streamGroupsData.SelectMany(g => g.Rows)
+                .Where(r => r.Value != r.Original)
+                .ToList();
+            if (settings == null || changed.Count == 0)
+            {
+                _streamStatus.Text = "No stream settings were changed.";
+                _streamStatus.Foreground = (Brush)FindResource("TextDimBrush");
+                return;
+            }
+
+            _saveStreamsButton.IsEnabled = false;
+            _streamStatus.Text = "Saving...";
+            _streamStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            string error = null;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    foreach (var group in _streamGroupsData)
+                    {
+                        // rows keep their owning stream through FullKey; SetValue is per stream item
+                    }
+                    // apply through the stream items so each row lands on the right stream
+                    int index = 0;
+                    foreach (StreamChildItem stream in settings.StreamChildItems)
+                    {
+                        if (index >= _streamGroupsData.Count)
+                            break;
+                        foreach (var row in _streamGroupsData[index].Rows.Where(r => r.Value != r.Original))
+                            stream.Properties.SetValue(row.FullKey, row.Value);
+                        index++;
+                    }
+                    settings.Save();
+                }
+                catch (VideoOS.Platform.Proxy.ConfigApi.ValidateResultException vex)
+                {
+                    var first = vex.ValidateResult?.ErrorResults?.FirstOrDefault();
+                    error = first != null ? $"Rejected by server: {first.ErrorText} ({DisplayKeyOf(first.ErrorProperty ?? "")})"
+                                          : "Rejected by server: " + vex.Message;
+                }
+                catch (VideoOS.Platform.NotAuthorizedMIPException)
+                {
+                    error = "Your account does not have configuration rights on this site.";
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+            });
+            _saveStreamsButton.IsEnabled = true;
+            if (error == null)
+            {
+                foreach (var row in changed)
+                    row.Original = row.Value;
+                _streamStatus.Text = "Saved. The device applies new stream settings within a few seconds.";
+                _streamStatus.Foreground = (Brush)FindResource("GreenBrush");
+            }
+            else
+            {
+                App.Log("Stream settings save: " + error);
+                _streamStatus.Text = error;
+                _streamStatus.Foreground = (Brush)FindResource("RedBrush");
+            }
+        }
+
+        #endregion
 
         private void ShowStatus(string message, bool error, bool success = false)
         {

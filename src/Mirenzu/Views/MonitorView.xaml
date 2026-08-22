@@ -124,6 +124,29 @@
                 </StackPanel>
                 <TextBlock x:Name="_detailSummary" Style="{StaticResource DimText}" Margin="34,2,0,10"/>
             </StackPanel>
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Storage &amp; retention" FontSize="14" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="_storageStatus" Style="{StaticResource DimText}" FontSize="11.5" Margin="0,2,0,6"/>
+                    <ItemsControl x:Name="_storageList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,3">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Retention}" FontSize="12"
+                                               Foreground="{StaticResource AccentBrush}" Margin="10,0,0,0"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12"
+                                               Style="{StaticResource DimText}" Margin="10,0,0,0"/>
+                                    <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Recorder, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
+                                        <Run Text="  "/><Run Text="{Binding Name, Mode=OneWay}"/>
+                                        <Run Text="{Binding Extra, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
             <Border Style="{StaticResource Card}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="Cameras" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>

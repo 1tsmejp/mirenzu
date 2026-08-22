@@ -56,7 +56,16 @@
 
                 <StackPanel x:Name="_editor" Visibility="Collapsed">
                     <TextBlock x:Name="_editorTitle" FontSize="20" FontWeight="Bold"/>
-                    <TextBlock x:Name="_editorSubtitle" Style="{StaticResource DimText}" Margin="0,2,0,14"/>
+                    <TextBlock x:Name="_editorSubtitle" Style="{StaticResource DimText}" Margin="0,2,0,10"/>
+
+                    <!-- live preview -->
+                    <Border Background="#0B0C10" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="6" Height="240" Margin="0,0,0,14">
+                        <Grid x:Name="_previewHost">
+                            <TextBlock x:Name="_previewStatus" Text="No live preview available"
+                                       Style="{StaticResource DimText}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
 
                     <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                         <StackPanel>
@@ -119,8 +128,64 @@
                         <Button Content="Revert" Margin="10,0,0,0" Padding="14,6" Click="RevertClicked"/>
                     </StackPanel>
                     <TextBlock x:Name="_saveStatus" Margin="0,10,0,0" FontSize="12.5" TextWrapping="Wrap"/>
-                    <TextBlock Style="{StaticResource DimText}" FontSize="11" Margin="0,16,0,0" TextWrapping="Wrap"
-                               Text="Changes are written to the site's management server and take effect like edits made in Management Client. Motion detection and per-stream settings are planned for a later pass."/>
+
+                    <TextBlock x:Name="_detailStatus" Style="{StaticResource DimText}" FontSize="12" Margin="0,18,0,0"/>
+
+                    <!-- device information (hardware) -->
+                    <Border x:Name="_deviceInfoCard" Style="{StaticResource Card}" Margin="0,14,0,14" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Device information" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <ItemsControl x:Name="_deviceInfoList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2">
+                                            <TextBlock Text="{Binding Key}" Width="220" Style="{StaticResource DimText}" FontSize="12"/>
+                                            <TextBlock Text="{Binding Value}" FontSize="12" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- per-stream driver settings (actual FPS/codec/resolution/bitrate) -->
+                    <Border x:Name="_streamsCard" Style="{StaticResource Card}" Margin="0,0,0,14" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Stream settings (device driver)" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Values as configured on the device, per stream - the same numbers Management Client shows under Settings."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <ItemsControl x:Name="_streamGroupsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,12">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                                                       Foreground="{StaticResource AccentBrush}" Margin="0,0,0,4"/>
+                                            <ItemsControl ItemsSource="{Binding Rows}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,2">
+                                                            <TextBlock Text="{Binding DisplayKey}" Width="220"
+                                                                       Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                            <TextBox Text="{Binding Value, Mode=TwoWay}" FontSize="12"
+                                                                     MaxWidth="260" HorizontalAlignment="Left" MinWidth="140"/>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="_saveStreamsButton" Content="Save stream settings"
+                                        Style="{StaticResource AccentButton}" Padding="14,6" Click="SaveStreamsClicked"/>
+                            </StackPanel>
+                            <TextBlock x:Name="_streamStatus" Margin="0,8,0,0" FontSize="12.5" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource DimText}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Text="Changes are written to the site's management server and take effect like edits made in Management Client. Motion detection settings are planned for a later pass."/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
