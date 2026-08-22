@@ -68,5 +68,18 @@ namespace Mirenzu.Models
         public double WindowWidth { get; set; }
         public double WindowHeight { get; set; }
         public bool WindowMaximized { get; set; }
+        // secondary wall windows (the implicit workspace: reopened at launch)
+        public List<WallState> Walls { get; set; } = new List<WallState>();
+    }
+
+    /// <summary>Placement + content of a secondary wall window.</summary>
+    public class WallState
+    {
+        public double Left { get; set; }
+        public double Top { get; set; }
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public bool Fullscreen { get; set; }
+        public string ViewName { get; set; }
     }
 }

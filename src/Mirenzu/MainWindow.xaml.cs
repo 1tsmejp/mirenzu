@@ -83,6 +83,14 @@ namespace Mirenzu
             if (startup != null)
                 _liveView.LoadLayout(startup);
 
+            // server-side (Smart Client) views the user can access
+            _xpViewsTree.ItemsSource = _workspace.XpViewTree;
+            _ = _workspace.LoadXProtectViewsAsync();
+
+            // reopen last session's wall windows (the implicit workspace)
+            foreach (var wallState in _workspace.Settings.Walls.ToList())
+                OpenWallWindow(wallState);
+
             // configuration loads lazily; sweep again once things settle
             var settle = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
             settle.Tick += (s2, e2) =>
@@ -139,11 +147,50 @@ namespace Mirenzu
 
         private void OnClosed(object sender, EventArgs e)
         {
-            SaveWindowPlacement();
+            SaveWindowPlacement(); // captures wall states before they close
+            foreach (var wall in _walls.ToList())
+                wall.Close();
             _liveView.Grid.SetActive(false);
             _playbackView.Grid.SetActive(false);
             _workspace.Shutdown();
         }
+
+        #region Wall windows
+
+        private readonly List<Windows.WallWindow> _walls = new List<Windows.WallWindow>();
+
+        public void OpenWallWindow(WallState state = null)
+        {
+            var wall = new Windows.WallWindow(_workspace);
+            _walls.Add(wall);
+            wall.WallClosed += (s, e) => _walls.Remove((Windows.WallWindow)s);
+            if (state != null)
+            {
+                wall.RestoreState(state);
+            }
+            else
+            {
+                // default onto the next monitor when one exists
+                try
+                {
+                    var screens = System.Windows.Forms.Screen.AllScreens;
+                    if (screens.Length > 1)
+                    {
+                        var current = System.Windows.Forms.Screen.FromHandle(
+                            new System.Windows.Interop.WindowInteropHelper(this).Handle);
+                        var next = screens.FirstOrDefault(sc => sc.DeviceName != current.DeviceName) ?? screens[0];
+                        wall.MoveToScreen(next);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log("Wall placement: " + ex.Message);
+                }
+            }
+            wall.Show();
+        }
+
+        #endregion
 
         #region Window placement (first step toward multi-monitor workspaces)
 
@@ -180,6 +227,7 @@ namespace Mirenzu
                 s.WindowHeight = bounds.Height;
             }
             s.WindowMaximized = WindowState == WindowState.Maximized && !_isFullscreen;
+            s.Walls = _walls.Select(w => w.CaptureState()).ToList();
             _workspace.SaveSettings();
         }
 
@@ -394,6 +442,25 @@ namespace Mirenzu
             }
         }
 
+        private void XpViewsDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_xpViewsTree.SelectedItem is ViewModels.XpViewViewModel view)
+            {
+                var cameras = _workspace.ResolveXpViewCameras(view);
+                if (cameras.Count > 0)
+                {
+                    var grid = ActiveGrid;
+                    if (grid == null) { SwitchTab(0); grid = _liveView.Grid; }
+                    grid.FillWithCameras(cameras);
+                }
+                else
+                {
+                    App.Log($"XProtect view '{view.Name}': no accessible cameras resolved");
+                }
+                e.Handled = true;
+            }
+        }
+
         private void FavoriteClicked(object sender, MouseButtonEventArgs e)
         {
             if (!(_favoritesList.SelectedItem is CameraRef reference))
@@ -500,6 +567,9 @@ namespace Mirenzu
             foreach (var site in _workspace.Sites)
                 AddGroupPaletteEntries(entries, site.TreeItems, site.Name);
 
+            // server-side XProtect views the user can access
+            AddXpViewPaletteEntries(entries, _workspace.XpViewTree);
+
             // every camera across all connected sites (the folder roots must be
             // recursed to reach real cameras), labeled with its site for context
             try
@@ -556,6 +626,35 @@ namespace Mirenzu
                 else if (item is ViewModels.SiteNodeViewModel child)
                 {
                     AddGroupPaletteEntries(entries, child.TreeItems, child.Name);
+                }
+            }
+        }
+
+        private void AddXpViewPaletteEntries(List<PaletteEntry> entries, System.Collections.IEnumerable nodes)
+        {
+            foreach (var node in nodes)
+            {
+                if (node is ViewModels.XpViewViewModel view)
+                {
+                    var v = view;
+                    entries.Add(new PaletteEntry
+                    {
+                        Icon = "◫",
+                        Label = v.Name,
+                        Detail = "XProtect view · " + v.SiteName,
+                        Action = () =>
+                        {
+                            var cameras = _workspace.ResolveXpViewCameras(v);
+                            if (cameras.Count == 0) return;
+                            var grid = ActiveGrid;
+                            if (grid == null) { SwitchTab(0); grid = _liveView.Grid; }
+                            grid.FillWithCameras(cameras);
+                        }
+                    });
+                }
+                else if (node is ViewModels.XpViewGroupViewModel group)
+                {
+                    AddXpViewPaletteEntries(entries, group.Items);
                 }
             }
         }

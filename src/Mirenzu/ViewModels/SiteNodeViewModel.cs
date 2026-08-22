@@ -74,6 +74,22 @@ namespace Mirenzu.ViewModels
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
+    /// <summary>An XProtect (Smart Client) view group in the sidebar tree.</summary>
+    public class XpViewGroupViewModel
+    {
+        public string Name { get; set; }
+        public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
+    }
+
+    /// <summary>A server-side XProtect view; double-click fills the wall with its cameras.</summary>
+    public class XpViewViewModel
+    {
+        public string Name { get; set; }
+        public string SiteName { get; set; }
+        public System.Collections.Generic.List<Models.CameraRef> Cameras { get; set; } =
+            new System.Collections.Generic.List<Models.CameraRef>();
+    }
+
     /// <summary>Leaf camera entry in the sidebar site tree; double-click assigns it to the selected tile.</summary>
     public class CameraNodeViewModel
     {

@@ -91,6 +91,11 @@ namespace Mirenzu.Views
             (Window.GetWindow(this) as MainWindow)?.ToggleFullscreen();
         }
 
+        private void OpenWallClicked(object sender, RoutedEventArgs e)
+        {
+            (Window.GetWindow(this) as MainWindow)?.OpenWallWindow();
+        }
+
         private void SaveViewClicked(object sender, RoutedEventArgs e)
         {
             var dialog = new Windows.TextPromptWindow("Save view", "View name:")

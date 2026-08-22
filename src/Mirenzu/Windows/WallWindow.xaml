@@ -1,0 +1,29 @@
+<Window x:Class="Mirenzu.Windows.WallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Mirenzu.Controls"
+        Title="MIRENZU Wall" Height="600" Width="960"
+        Background="{StaticResource BgBrush}" PreviewKeyDown="OnKeyDown">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" x:Name="_toolbar" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="View" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="_viewCombo" Width="200" DisplayMemberPath="Name" SelectionChanged="ViewSelected"/>
+                    <ToggleButton x:Name="_g2" Content="2&#215;2" Click="GridPresetClicked" Tag="2" Margin="12,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3" Margin="0,0,4,0" Padding="8,4"/>
+                    <ToggleButton x:Name="_g4" Content="4&#215;4" Click="GridPresetClicked" Tag="4" Padding="8,4"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="F11 fullscreen · drag to any monitor" Style="{StaticResource DimText}"
+                               FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button Content="&#xE740;" Style="{StaticResource IconGhostButton}"
+                            Foreground="{StaticResource TextBrush}" ToolTip="Fullscreen on this monitor (F11)"
+                            Click="FullscreenClicked"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <controls:CameraGridControl x:Name="_grid"/>
+    </DockPanel>
+</Window>

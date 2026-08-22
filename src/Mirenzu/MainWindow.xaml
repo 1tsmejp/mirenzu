@@ -173,6 +173,32 @@
                                 </StackPanel>
                             </Expander>
 
+                            <Expander IsExpanded="False">
+                                <Expander.Header>
+                                    <TextBlock Text="XPROTECT VIEWS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                </Expander.Header>
+                                <TreeView x:Name="_xpViewsTree" Margin="8,0,8,4"
+                                          MouseDoubleClick="XpViewsDoubleClick"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <TreeView.Resources>
+                                        <HierarchicalDataTemplate DataType="{x:Type vm:XpViewGroupViewModel}" ItemsSource="{Binding Items}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TextDimBrush}"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                        <DataTemplate DataType="{x:Type vm:XpViewViewModel}">
+                                            <StackPanel Orientation="Horizontal" ToolTip="Double-click to load this XProtect view">
+                                                <TextBlock Text="&#xE8A9;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </TreeView.Resources>
+                                </TreeView>
+                            </Expander>
+
                             <Expander>
                                 <Expander.Header>
                                     <TextBlock Text="FAVORITES" Style="{StaticResource SectionHeader}" Margin="0"/>
