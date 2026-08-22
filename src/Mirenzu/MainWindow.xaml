@@ -5,6 +5,9 @@
         xmlns:vm="clr-namespace:Mirenzu.ViewModels"
         Title="MIRENZU" Height="900" Width="1520" WindowStartupLocation="CenterScreen"
         Background="{StaticResource BgBrush}" PreviewKeyDown="OnPreviewKeyDown">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
     <DockPanel>
         <!-- ===== top bar ===== -->
         <Border DockPanel.Dock="Top" x:Name="_topbar" Background="{StaticResource PanelBrush}"
@@ -47,6 +50,49 @@
                         <TextBlock x:Name="_pillText" Text="No sites connected" FontSize="12.5"/>
                     </StackPanel>
                 </Border>
+
+                <!-- tasks chip: live progress for long-running operations -->
+                <Border DockPanel.Dock="Right" x:Name="_tasksChip" Background="{StaticResource ElevatedBrush}"
+                        BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" CornerRadius="15"
+                        VerticalAlignment="Center" Padding="12,6" Margin="0,0,10,0"
+                        Cursor="Hand" Visibility="Collapsed" MouseLeftButtonUp="TasksChipClicked">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE895;" Style="{StaticResource Icon}" FontSize="12"
+                                   Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="_tasksChipText" Text="1 task" FontSize="12.5"/>
+                    </StackPanel>
+                </Border>
+                <Popup x:Name="_tasksPopup" PlacementTarget="{Binding ElementName=_tasksChip}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{StaticResource ElevatedBrush}" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1" CornerRadius="8" Margin="0,4,0,0" Width="360" MaxHeight="380" Padding="8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="_tasksList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,7">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <Ellipse Style="{StaticResource StatusDot}" Width="8" Height="8"
+                                                             Fill="{Binding StateBrush}" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Status}" Style="{StaticResource DimText}" FontSize="11.5"
+                                                           Margin="16,2,0,0" TextWrapping="Wrap"/>
+                                                <ProgressBar Height="4" Margin="16,5,0,0" Minimum="0" Maximum="100"
+                                                             Value="{Binding Progress, Mode=OneWay}"
+                                                             Foreground="{StaticResource AccentBrush}"
+                                                             Background="{StaticResource LineBrush}" BorderThickness="0"
+                                                             Visibility="{Binding HasProgress, Converter={StaticResource BoolToVis}}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
 
                 <!-- search -->
                 <Border Background="{StaticResource BgBrush}" BorderBrush="{StaticResource LineBrush}"

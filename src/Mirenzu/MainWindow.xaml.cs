@@ -66,6 +66,9 @@ namespace Mirenzu
             _workspace.Monitoring.Changed += UpdatePill;
             UpdatePill();
 
+            _tasksList.ItemsSource = _workspace.TaskCenter.Tasks;
+            _workspace.TaskCenter.Changed += UpdateTasksChip;
+
             _sidebarVersion.Text = "MIRENZU " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
 
             if (_workspace.Settings.LaunchFullscreen)
@@ -404,6 +407,35 @@ namespace Mirenzu
                 grid.AssignToSelected(item);
             }
             _favoritesList.SelectedItem = null;
+        }
+
+        #endregion
+
+        #region Tasks chip
+
+        private void UpdateTasksChip()
+        {
+            int running = _workspace.TaskCenter.RunningCount;
+            if (running > 0)
+            {
+                _tasksChip.Visibility = Visibility.Visible;
+                _tasksChipText.Text = running == 1 ? "1 task" : running + " tasks";
+            }
+            else if (_workspace.TaskCenter.Tasks.Count > 0)
+            {
+                // keep the chip so finished work can still be reviewed, but calm it down
+                _tasksChip.Visibility = Visibility.Visible;
+                _tasksChipText.Text = "tasks";
+            }
+            else
+            {
+                _tasksChip.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void TasksChipClicked(object sender, MouseButtonEventArgs e)
+        {
+            _tasksPopup.IsOpen = !_tasksPopup.IsOpen;
         }
 
         #endregion

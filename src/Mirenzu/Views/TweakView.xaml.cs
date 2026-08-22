@@ -134,12 +134,15 @@ namespace Mirenzu.Views
             _loadStatus.Text = "Loading recorders and cameras...";
             var siteNodes = new List<(string Name, FQID Fqid)>();
             CollectSites(_workspace.Sites, siteNodes);
+            var task = _workspace.TaskCenter.Start("Tweak: load recorders & cameras");
 
             var result = await Task.Run(() =>
             {
                 var sites = new List<TweakSite>();
+                int done = 0;
                 foreach (var (name, fqid) in siteNodes)
                 {
+                    task.Update($"Reading {name}...", siteNodes.Count == 0 ? -1 : done++ * 100.0 / siteNodes.Count);
                     var site = new TweakSite { Name = name, Fqid = fqid };
                     try
                     {
@@ -182,6 +185,7 @@ namespace Mirenzu.Views
                 _sites.Add(site);
             int cameraCount = result.Sum(s => s.Recorders.Sum(r => r.Cameras.Count));
             _loadStatus.Text = $"{result.Count} site(s), {cameraCount} camera(s). Select a camera to edit.";
+            task.Complete($"{result.Count} site(s), {cameraCount} camera(s)");
             _loading = false;
             _loaded = true;
 
@@ -237,6 +241,7 @@ namespace Mirenzu.Views
                 return;
             _bulkStatus.Text = $"Creating camera group '{group.Model}'...";
             _bulkStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            var task = _workspace.TaskCenter.Start($"Create group '{group.Model}'", "Creating group on the site...");
             string error = null;
             int added = 0;
             await Task.Run(() =>
@@ -260,8 +265,11 @@ namespace Mirenzu.Views
                             throw new Exception(string.IsNullOrEmpty(task.ErrorText) ? "group creation did not return a path" : task.ErrorText);
                         target = new CameraGroup(group.Site.Fqid.ServerId, task.Path);
                     }
+                    int index = 0;
                     foreach (var cam in group.Cameras)
                     {
+                        task.Update($"Adding {cam.Name} ({++index}/{group.Cameras.Count})",
+                            index * 100.0 / group.Cameras.Count);
                         try
                         {
                             target.CameraFolder.AddDeviceGroupMember(cam.Config.Path);
@@ -287,11 +295,13 @@ namespace Mirenzu.Views
             {
                 _bulkStatus.Text = $"Camera group '{group.Model}' ready - {added} camera(s) added (already-present members are skipped).";
                 _bulkStatus.Foreground = (Brush)FindResource("GreenBrush");
+                task.Complete($"{added} camera(s) in group");
             }
             else
             {
                 _bulkStatus.Text = "Group creation failed: " + error;
                 _bulkStatus.Foreground = (Brush)FindResource("RedBrush");
+                task.Fail(error);
             }
         }
 
@@ -306,12 +316,16 @@ namespace Mirenzu.Views
 
             _bulkStatus.Text = $"Applying settings to {group.Cameras.Count} camera(s)...";
             _bulkStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            var task = _workspace.TaskCenter.Start($"Bulk settings: {group.Model}");
             int ok = 0;
             var errors = new List<string>();
             await Task.Run(() =>
             {
+                int index = 0;
                 foreach (var cam in group.Cameras)
                 {
+                    task.Update($"{cam.Name} ({++index}/{group.Cameras.Count})",
+                        index * 100.0 / group.Cameras.Count);
                     try
                     {
                         var c = cam.Config;
@@ -338,11 +352,13 @@ namespace Mirenzu.Views
             {
                 _bulkStatus.Text = $"Applied to all {ok} camera(s).";
                 _bulkStatus.Foreground = (Brush)FindResource("GreenBrush");
+                task.Complete($"Applied to {ok} camera(s)");
             }
             else
             {
                 _bulkStatus.Text = $"Applied to {ok} camera(s); {errors.Count} failed. First error: {errors[0]}";
                 _bulkStatus.Foreground = (Brush)FindResource("AmberBrush");
+                task.Fail($"{ok} ok, {errors.Count} failed: {errors[0]}");
             }
         }
 

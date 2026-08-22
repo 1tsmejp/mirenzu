@@ -35,8 +35,11 @@ namespace Mirenzu.Services
         /// <summary>Fires after any site finishes connecting (success or failure), on the UI thread.</summary>
         public event Action<SiteNodeViewModel> SiteConnected;
 
+        public TaskCenter TaskCenter { get; private set; }
+
         public void Initialize(Dispatcher dispatcher)
         {
+            TaskCenter = new TaskCenter(dispatcher);
             Monitoring = new MonitoringService(dispatcher);
             Playback.Initialize();
 

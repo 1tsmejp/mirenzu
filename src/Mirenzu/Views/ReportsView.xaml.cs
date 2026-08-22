@@ -115,6 +115,7 @@ namespace Mirenzu.Views
         {
             _installButton.IsEnabled = false;
             _status.Text = "Installing MilestonePSTools from the PowerShell Gallery (this can take a few minutes)...";
+            var task = _workspace.TaskCenter.Start("Install MilestonePSTools", "Downloading from PSGallery...");
             var script =
                 "try { " +
                 "Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null; " +
@@ -126,11 +127,13 @@ namespace Mirenzu.Views
             if (output.Contains("INSTALL_OK"))
             {
                 _status.Text = "MilestonePSTools installed.";
+                task.Complete("Installed");
                 await CheckModuleAsync();
             }
             else
             {
                 _status.Text = "Install failed - see console output below.";
+                task.Fail("Install failed - see Reports console");
             }
         }
 
@@ -158,6 +161,7 @@ namespace Mirenzu.Views
             _exportButton.IsEnabled = false;
             _grid.ItemsSource = null;
             _status.Text = "Connecting and generating report (large sites can take a minute)...";
+            var task = _workspace.TaskCenter.Start($"Report: {profile.Address}", "Connecting to site...");
 
             string outPath = Path.Combine(Path.GetTempPath(), "mirenzu-report.csv");
             string scriptPath = Path.Combine(Path.GetTempPath(), "mirenzu-report.ps1");
@@ -175,18 +179,21 @@ namespace Mirenzu.Views
                 env["MIRENZU_BASIC"] = profile.AuthType == SiteAuthType.Basic ? "1" : "0";
             }
 
-            var (code, output) = await RunPowerShellAsync($"-File \"{scriptPath}\"", env, AppendConsole);
+            var (code, output) = await RunPowerShellAsync($"-File \"{scriptPath}\"", env,
+                line => { AppendConsole(line); task.Update(line.Length > 80 ? line.Substring(0, 80) : line); });
             _runButton.IsEnabled = true;
             try { File.Delete(scriptPath); } catch { }
 
             if (code != 0 || !File.Exists(outPath) || !output.Contains("REPORT_OK"))
             {
                 _status.Text = "Report failed - see console output below.";
+                task.Fail("Report failed - see Reports console");
                 return;
             }
 
             try
             {
+                task.Update("Parsing report...");
                 var table = LoadCsv(outPath);
                 if (reportKind == "storage")
                     table = AggregateStorage(table);
@@ -195,11 +202,13 @@ namespace Mirenzu.Views
                 _exportButton.IsEnabled = true;
                 _status.Text = $"{table.Rows.Count} row(s), {table.Columns.Count} column(s)." +
                     (reportKind == "storage" ? " Aggregated from the per-camera report." : " Click a column header to sort.");
+                task.Complete($"{table.Rows.Count} row(s)");
             }
             catch (Exception ex)
             {
                 App.Log("Report parse: " + ex.Message);
                 _status.Text = "Could not parse report output: " + ex.Message;
+                task.Fail("Parse failed: " + ex.Message);
             }
         }
 
