@@ -232,35 +232,33 @@ namespace Mirenzu.Services
             new System.Text.RegularExpressions.Regex(
                 "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
-        /// <summary>Loads XProtect view groups/views for all connected sites (background).</summary>
+        /// <summary>
+        /// Loads the Smart Client view groups/views accessible to the logged-in user,
+        /// via ClientControl.GetViewGroupItems() - the same item-based API the Smart
+        /// Client itself uses (private group + public groups, rights-filtered).
+        /// </summary>
         public async System.Threading.Tasks.Task LoadXProtectViewsAsync()
         {
-            var sites = new List<(string Name, FQID Fqid)>();
-            CollectConnectedSites(Sites, sites);
-            if (sites.Count == 0)
-                return;
-            var task = TaskCenter.Start("Load XProtect views");
+            var task = TaskCenter.Start("Load XProtect views", "Reading view groups...");
             var result = await System.Threading.Tasks.Task.Run(() =>
             {
                 var roots = new List<object>();
-                int done = 0;
-                foreach (var (name, fqid) in sites)
+                try
                 {
-                    task.Update($"Reading views on {name}...", done++ * 100.0 / sites.Count);
-                    try
+                    var groups = VideoOS.Platform.ClientControl.Instance.GetViewGroupItems();
+                    if (groups != null)
                     {
-                        var management = new VideoOS.Platform.ConfigurationItems.ManagementServer(fqid);
-                        var siteGroup = new ViewModels.XpViewGroupViewModel { Name = name };
-                        foreach (VideoOS.Platform.ConfigurationItems.ViewGroup group in
-                                 management.ViewGroupFolder.ViewGroups)
-                            AddXpGroup(siteGroup.Items, group, name);
-                        if (siteGroup.Items.Count > 0)
-                            roots.Add(siteGroup);
+                        foreach (var group in groups)
+                        {
+                            var node = BuildXpNode(group, depth: 0);
+                            if (node != null)
+                                roots.Add(node);
+                        }
                     }
-                    catch (Exception ex)
-                    {
-                        App.Log($"XProtect views for {name}: {ex.Message}");
-                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log("XProtect views: " + ex.Message);
                 }
                 return roots;
             });
@@ -268,53 +266,92 @@ namespace Mirenzu.Services
             foreach (var root in result)
                 XpViewTree.Add(root);
             int viewCount = CountXpViews(result);
-            task.Complete($"{viewCount} view(s) found");
+            task.Complete($"{viewCount} view(s) accessible");
         }
 
-        private void AddXpGroup(ObservableCollection<object> target,
-            VideoOS.Platform.ConfigurationItems.ViewGroup group, string siteName)
+        /// <summary>Builds a group node or a leaf view from an item of the view hierarchy.</summary>
+        private object BuildXpNode(Item item, int depth)
         {
-            var node = new ViewModels.XpViewGroupViewModel { Name = group.Name };
+            if (depth > 8)
+                return null;
+            if (item is VideoOS.Platform.Client.ViewAndLayoutItem view)
+            {
+                var vm = new ViewModels.XpViewViewModel
+                {
+                    Name = view.Name,
+                    SiteName = SiteNameForServer(view.FQID.ServerId.Id)
+                };
+                try
+                {
+                    int positions = view.Layout?.Length ?? 0;
+                    for (int i = 0; i < positions; i++)
+                    {
+                        var candidates = new List<Guid>();
+                        string config = null;
+                        try { config = view.ViewItemConfigurationString(i); } catch { }
+                        if (!string.IsNullOrEmpty(config))
+                        {
+                            // prefer GUIDs that appear right after a "camera..." token, then the rest
+                            foreach (System.Text.RegularExpressions.Match match in CameraGuidRegex.Matches(config))
+                                if (Guid.TryParse(match.Groups[1].Value, out var id) && !candidates.Contains(id))
+                                    candidates.Add(id);
+                            foreach (System.Text.RegularExpressions.Match match in GuidRegex.Matches(config))
+                                if (Guid.TryParse(match.Value, out var id) && !candidates.Contains(id))
+                                    candidates.Add(id);
+                        }
+                        vm.ItemCandidates.Add(candidates);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"View '{view.Name}': {ex.Message}");
+                }
+                return vm;
+            }
+
+            var groupNode = new ViewModels.XpViewGroupViewModel { Name = item.Name };
             try
             {
-                foreach (VideoOS.Platform.ConfigurationItems.View view in group.ViewFolder.Views)
+                foreach (var child in item.GetChildren())
                 {
-                    var vm = new ViewModels.XpViewViewModel { Name = view.Name, SiteName = siteName };
-                    try
-                    {
-                        foreach (var viewItem in view.ViewItemChildItems
-                                     .OrderBy(v => v.ViewItemPosition))
-                        {
-                            // the definition XML embeds the camera id; grab the first GUID
-                            // that resolves to a camera (schema differs between versions)
-                            var xml = viewItem.ViewItemDefinitionXml ?? "";
-                            foreach (System.Text.RegularExpressions.Match match in GuidRegex.Matches(xml))
-                            {
-                                if (Guid.TryParse(match.Value, out var id) &&
-                                    !vm.Cameras.Any(c => c.Id == id))
-                                {
-                                    vm.Cameras.Add(new CameraRef { Id = id });
-                                    break; // one camera per view item
-                                }
-                            }
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        App.Log($"View '{view.Name}' items: {ex.Message}");
-                    }
-                    node.Items.Add(vm);
+                    var childNode = BuildXpNode(child, depth + 1);
+                    if (childNode != null)
+                        groupNode.Items.Add(childNode);
                 }
-                foreach (VideoOS.Platform.ConfigurationItems.ViewGroup child in
-                         group.ViewGroupFolder.ViewGroups)
-                    AddXpGroup(node.Items, child, siteName);
             }
             catch (Exception ex)
             {
-                App.Log($"View group '{group.Name}': {ex.Message}");
+                App.Log($"View group '{item.Name}': {ex.Message}");
             }
-            if (node.Items.Count > 0)
-                target.Add(node);
+            return groupNode.Items.Count > 0 ? groupNode : null;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex CameraGuidRegex =
+            new System.Text.RegularExpressions.Regex(
+                "(?i)camera[^0-9a-f]{0,40}([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
+
+        private string SiteNameForServer(Guid serverId)
+        {
+            foreach (var site in Sites)
+            {
+                var found = FindSiteNameIn(site, serverId);
+                if (found != null)
+                    return found;
+            }
+            return "";
+        }
+
+        private static string FindSiteNameIn(SiteNodeViewModel node, Guid serverId)
+        {
+            if (node.Item != null && node.Item.FQID.ServerId.Id == serverId)
+                return node.Name;
+            foreach (var child in node.Children)
+            {
+                var found = FindSiteNameIn(child, serverId);
+                if (found != null)
+                    return found;
+            }
+            return null;
         }
 
         private static int CountXpViews(IEnumerable<object> nodes)
@@ -328,15 +365,26 @@ namespace Mirenzu.Services
             return count;
         }
 
-        /// <summary>Resolves an XProtect view's camera refs to live Items (skips inaccessible ones).</summary>
+        /// <summary>
+        /// Resolves an XProtect view's positions to camera Items: per position, the
+        /// first candidate GUID that resolves as an accessible camera wins.
+        /// </summary>
         public List<Item> ResolveXpViewCameras(ViewModels.XpViewViewModel view)
         {
             var result = new List<Item>();
-            foreach (var reference in view.Cameras)
+            foreach (var candidates in view.ItemCandidates)
             {
-                var item = ResolveCamera(reference);
-                if (item != null)
-                    result.Add(item);
+                foreach (var id in candidates)
+                {
+                    Item item = null;
+                    try { item = Configuration.Instance.GetItem(id, Kind.Camera); }
+                    catch { }
+                    if (item != null)
+                    {
+                        result.Add(item);
+                        break;
+                    }
+                }
             }
             return result;
         }

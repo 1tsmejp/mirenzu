@@ -98,6 +98,7 @@ namespace Mirenzu
                 settle.Stop();
                 _workspace.RefreshCameraTree();
                 _workspace.Monitoring.RefreshAllCaches();
+                _ = _workspace.LoadXProtectViewsAsync(); // view groups often finish loading late
             };
             settle.Start();
         }

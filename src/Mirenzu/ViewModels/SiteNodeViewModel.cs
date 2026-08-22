@@ -81,13 +81,15 @@ namespace Mirenzu.ViewModels
         public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
     }
 
-    /// <summary>A server-side XProtect view; double-click fills the wall with its cameras.</summary>
+    /// <summary>A server-side XProtect view; double-click fills the wall with its cameras.
+    /// Each view position stores candidate GUIDs from its definition (the schema varies
+    /// by version, so the first candidate that resolves to a camera wins).</summary>
     public class XpViewViewModel
     {
         public string Name { get; set; }
         public string SiteName { get; set; }
-        public System.Collections.Generic.List<Models.CameraRef> Cameras { get; set; } =
-            new System.Collections.Generic.List<Models.CameraRef>();
+        public System.Collections.Generic.List<System.Collections.Generic.List<System.Guid>> ItemCandidates { get; set; } =
+            new System.Collections.Generic.List<System.Collections.Generic.List<System.Guid>>();
     }
 
     /// <summary>Leaf camera entry in the sidebar site tree; double-click assigns it to the selected tile.</summary>
