@@ -12,6 +12,7 @@ using Mirenzu.Services;
 using VideoOS.Platform;
 using VideoOS.Platform.Client;
 using VideoOS.Platform.Data;
+using VideoOS.Platform.Messaging;
 using VideoOS.Platform.UI;
 
 namespace Mirenzu.Controls
@@ -57,6 +58,8 @@ namespace Mirenzu.Controls
         public event EventHandler TileSelected;
         public event EventHandler CameraChanged;
         public event EventHandler MaximizeRequested;
+        /// <summary>User asked to review this tile's camera in the Playback tab.</summary>
+        public event Action<Item> OpenInPlaybackRequested;
         /// <summary>Corner grip is being dragged / released (grid recomputes the span).</summary>
         public event EventHandler ResizeDelta;
         public event EventHandler ResizeCompleted;
@@ -101,6 +104,10 @@ namespace Mirenzu.Controls
             // cameras); playback tiles can't use it, per the ImageViewerClient sample.
             _defaultAdaptive = playbackControllerFqid == null;
             _adaptiveStreaming = _defaultAdaptive;
+            // instant replay + open-in-playback only make sense on live tiles
+            bool live = playbackControllerFqid == null;
+            _replayButton.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
+            _openPlaybackButton.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public void SetCarouselInterval(int seconds)
@@ -231,8 +238,12 @@ namespace Mirenzu.Controls
                     _viewer.Disconnect();
                     _connected = false;
                 }
+                if (_inReplay)
+                    ExitReplayState(sendLiveMode: true); // camera changed mid-replay: back to live
                 if (_playbackControllerFqid != null)
                     _viewer.PlaybackControllerFQID = _playbackControllerFqid;
+                else if (_replayFqid != null)
+                    _viewer.PlaybackControllerFQID = _replayFqid; // stays live unless replay is engaged
                 _viewer.CameraFQID = item.FQID;
                 _viewer.EnableVisibleHeader = false;
                 _viewer.EnableDigitalZoom = false;
@@ -527,6 +538,155 @@ namespace Mirenzu.Controls
             e.Handled = true;
             ClearCamera();
         }
+
+        #region Instant replay (Genetec-style: rewind on the live wall, snap back to live)
+
+        private FQID _replayFqid;
+        private bool _inReplay;
+        private bool _replayPaused;
+        private DateTime _replayTimeUtc;
+
+        private void OpenPlaybackClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (Camera != null)
+                OpenInPlaybackRequested?.Invoke(Camera);
+        }
+
+        private void InstantReplayClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            EnterReplay(30);
+        }
+
+        private void EnterReplay(int secondsBack)
+        {
+            if (Camera == null || _playbackControllerFqid != null || _viewer == null)
+                return;
+            try
+            {
+                if (_replayFqid == null)
+                {
+                    // one lazily created controller per tile -> replays are independent
+                    _replayFqid = VideoOS.Platform.ClientControl.Instance.GeneratePlaybackController();
+                    VideoOS.Platform.EnvironmentManager.Instance.RegisterReceiver(ReplayTimeHandler,
+                        new VideoOS.Platform.Messaging.MessageIdFilter(
+                            VideoOS.Platform.Messaging.MessageId.SmartClient.PlaybackCurrentTimeIndication));
+                }
+                if (!_inReplay)
+                {
+                    if (_connected)
+                        _viewer.Disconnect();
+                    _viewer.PlaybackControllerFQID = _replayFqid;
+                    _viewer.Connect();
+                    _connected = true;
+                    _inReplay = true;
+                    _carouselTimer.Stop(); // don't rotate away mid-review
+                    _replayBar.Visibility = Visibility.Visible;
+                }
+                SendReplay(new VideoOS.Platform.Messaging.Message(
+                    VideoOS.Platform.Messaging.MessageId.System.ModeChangeCommand, Mode.ClientPlayback));
+                _replayTimeUtc = DateTime.UtcNow.AddSeconds(-secondsBack);
+                ReplayGoTo(_replayTimeUtc);
+                ReplayPlay();
+            }
+            catch (Exception ex)
+            {
+                App.Log("Instant replay: " + ex.Message);
+            }
+        }
+
+        private void ReplayBack30Clicked(object sender, RoutedEventArgs e) { e.Handled = true; ReplayJump(-30); }
+        private void ReplayBack10Clicked(object sender, RoutedEventArgs e) { e.Handled = true; ReplayJump(-10); }
+
+        private void ReplayJump(int seconds)
+        {
+            if (!_inReplay) return;
+            _replayTimeUtc = _replayTimeUtc.AddSeconds(seconds);
+            ReplayGoTo(_replayTimeUtc);
+            if (!_replayPaused)
+                ReplayPlay();
+        }
+
+        private void ReplayPlayPauseClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (!_inReplay) return;
+            if (_replayPaused)
+                ReplayPlay();
+            else
+            {
+                SendReplay(new VideoOS.Platform.Messaging.Message(
+                    VideoOS.Platform.Messaging.MessageId.SmartClient.PlaybackCommand,
+                    new PlaybackCommandData { Command = PlaybackData.PlayStop }));
+                _replayPaused = true;
+                _replayPlayPause.Content = ""; // play
+            }
+        }
+
+        private void ReplayPlay()
+        {
+            SendReplay(new VideoOS.Platform.Messaging.Message(
+                VideoOS.Platform.Messaging.MessageId.SmartClient.PlaybackCommand,
+                new PlaybackCommandData { Command = PlaybackData.PlayForward, Speed = 1.0 }));
+            _replayPaused = false;
+            _replayPlayPause.Content = ""; // pause
+        }
+
+        private void ReplayGoTo(DateTime utc)
+        {
+            SendReplay(new VideoOS.Platform.Messaging.Message(
+                VideoOS.Platform.Messaging.MessageId.SmartClient.PlaybackCommand,
+                new PlaybackCommandData { Command = PlaybackData.Goto, DateTime = utc }));
+        }
+
+        private void ReplayLiveClicked(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            ExitReplayState(sendLiveMode: true);
+        }
+
+        private void ExitReplayState(bool sendLiveMode)
+        {
+            if (sendLiveMode && _replayFqid != null)
+                SendReplay(new VideoOS.Platform.Messaging.Message(
+                    VideoOS.Platform.Messaging.MessageId.System.ModeChangeCommand, Mode.ClientLive));
+            _inReplay = false;
+            _replayPaused = false;
+            _replayBar.Visibility = Visibility.Collapsed;
+            _replayTimeText.Text = "";
+            if (_cameras.Count > 1 && !_carouselPaused && _connected)
+                _carouselTimer.Start();
+        }
+
+        private void SendReplay(VideoOS.Platform.Messaging.Message message)
+        {
+            try
+            {
+                VideoOS.Platform.EnvironmentManager.Instance.SendMessage(message, _replayFqid);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Replay command: " + ex.Message);
+            }
+        }
+
+        private object ReplayTimeHandler(VideoOS.Platform.Messaging.Message message, FQID dest, FQID sender)
+        {
+            if (sender != null && _replayFqid != null && sender.ObjectId == _replayFqid.ObjectId &&
+                message.Data is DateTime time)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    _replayTimeUtc = time;
+                    if (_inReplay)
+                        _replayTimeText.Text = time.ToLocalTime().ToString("HH:mm:ss");
+                }));
+            }
+            return null;
+        }
+
+        #endregion
 
         private void PtzToggleClicked(object sender, RoutedEventArgs e)
         {

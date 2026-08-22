@@ -42,6 +42,8 @@ namespace Mirenzu.Controls
         public event EventHandler GridChanged;
         /// <summary>Selected tile or its active camera changed.</summary>
         public event EventHandler SelectionChanged;
+        /// <summary>A tile asked to review its camera in the Playback tab.</summary>
+        public event Action<Item> OpenInPlayback;
 
         public int CountAssignedTiles() => _tiles.Take(Rows * Cols).Count(t => !t.IsEmpty);
 
@@ -69,6 +71,7 @@ namespace Mirenzu.Controls
                 tile.TileSelected += (s, e) => SelectTile((CameraTileControl)s);
                 tile.CameraChanged += (s, e) => OnTileCameraChanged((CameraTileControl)s);
                 tile.MaximizeRequested += (s, e) => ToggleMaximize((CameraTileControl)s);
+                tile.OpenInPlaybackRequested += item => OpenInPlayback?.Invoke(item);
                 tile.ResizeDelta += (s, e) => HandleTileResize((CameraTileControl)s, commit: false);
                 tile.ResizeCompleted += (s, e) => HandleTileResize((CameraTileControl)s, commit: true);
                 _spans[tile] = new TileSpan();

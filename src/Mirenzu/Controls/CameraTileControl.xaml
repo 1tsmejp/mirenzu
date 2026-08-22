@@ -16,10 +16,11 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="5">
-                            <!-- explicit MDL2 TextBlock: the app-wide Inter TextBlock style must not win here -->
-                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe MDL2 Assets"
+                            <!-- explicit TextBlock: the app-wide Inter TextBlock style must not win here;
+                                 FontFamily comes from the button (MDL2 by default, overridable for text chips) -->
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="{TemplateBinding FontFamily}"
                                        FontSize="{TemplateBinding FontSize}"
-                                       Foreground="{TemplateBinding Foreground}"
+                                       Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -77,6 +78,28 @@
                            TextAlignment="Center" Margin="10,4,10,0" FontSize="12"/>
             </StackPanel>
 
+            <!-- instant replay bar (Genetec-style: rewind while staying on the live wall) -->
+            <Border x:Name="_replayBar" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="0,0,0,44" Background="#E01C1F28" CornerRadius="7" Padding="6,3"
+                    Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource TileBarButton}" Content="-30s" Width="40"
+                            FontFamily="{StaticResource UiFont}" FontSize="11"
+                            ToolTip="Back 30 seconds" Click="ReplayBack30Clicked"/>
+                    <Button Style="{StaticResource TileBarButton}" Content="-10s" Width="36"
+                            FontFamily="{StaticResource UiFont}" FontSize="11"
+                            ToolTip="Back 10 seconds" Click="ReplayBack10Clicked"/>
+                    <Button x:Name="_replayPlayPause" Style="{StaticResource TileBarButton}" Content="&#xE769;"
+                            ToolTip="Pause/resume replay" Click="ReplayPlayPauseClicked"/>
+                    <TextBlock x:Name="_replayTimeText" Foreground="White" FontSize="11.5"
+                               VerticalAlignment="Center" Margin="8,0" MinWidth="60"/>
+                    <Button Style="{StaticResource TileBarButton}" Content="LIVE" Width="46"
+                            FontFamily="{StaticResource UiFont}" FontSize="11"
+                            Foreground="{StaticResource GreenBrush}" FontWeight="Bold"
+                            ToolTip="Return to live" Click="ReplayLiveClicked"/>
+                </StackPanel>
+            </Border>
+
             <!-- resize grip (drag to span the tile across grid cells) -->
             <Thumb x:Name="_resizeGrip" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                    Margin="0,0,3,3" Cursor="SizeNWSE" Visibility="Collapsed"
@@ -104,6 +127,10 @@
                             ToolTip="Next camera in rotation" Click="NextCameraClicked" Visibility="Collapsed"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE710;"
                             ToolTip="Add camera to this tile's rotation" Click="AddToCarouselClicked"/>
+                    <Button x:Name="_replayButton" Style="{StaticResource TileBarButton}" Content="&#xE823;"
+                            ToolTip="Instant replay (jump back 30s, stay on this wall)" Click="InstantReplayClicked"/>
+                    <Button x:Name="_openPlaybackButton" Style="{StaticResource TileBarButton}" Content="&#xE81C;"
+                            ToolTip="Open this camera in the Playback tab" Click="OpenPlaybackClicked"/>
                     <Button x:Name="_ptzButton" Style="{StaticResource TileBarButton}" Content="&#xE7FC;"
                             ToolTip="Toggle PTZ controls for this camera" Click="PtzToggleClicked"/>
                     <Button x:Name="_streamButton" Style="{StaticResource TileBarButton}" Content="&#xE93E;"

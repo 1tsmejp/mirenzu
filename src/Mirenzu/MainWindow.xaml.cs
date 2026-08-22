@@ -49,6 +49,15 @@ namespace Mirenzu
                 _playbackView.Grid.RefreshCarouselInterval();
             };
 
+            // tile "open in playback" chip: jump tabs with the camera loaded 1x1
+            _liveView.Grid.OpenInPlayback += camera =>
+            {
+                SwitchTab(1);
+                _playbackView.Grid.FillWithCameras(new List<Item> { camera });
+            };
+
+            RestoreWindowPlacement();
+
             _viewsList.ItemsSource = _workspace.ViewLayouts;
             _favoritesList.ItemsSource = _workspace.Favorites;
             _workspace.ViewLayouts.CollectionChanged += (s2, e2) => SyncViewsHint();
@@ -127,10 +136,51 @@ namespace Mirenzu
 
         private void OnClosed(object sender, EventArgs e)
         {
+            SaveWindowPlacement();
             _liveView.Grid.SetActive(false);
             _playbackView.Grid.SetActive(false);
             _workspace.Shutdown();
         }
+
+        #region Window placement (first step toward multi-monitor workspaces)
+
+        private void RestoreWindowPlacement()
+        {
+            var s = _workspace.Settings;
+            if (s.WindowWidth > 200 && s.WindowHeight > 200 &&
+                s.WindowLeft >= SystemParameters.VirtualScreenLeft - 50 &&
+                s.WindowTop >= SystemParameters.VirtualScreenTop - 50 &&
+                s.WindowLeft < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth &&
+                s.WindowTop < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = s.WindowLeft;
+                Top = s.WindowTop;
+                Width = s.WindowWidth;
+                Height = s.WindowHeight;
+            }
+            if (s.WindowMaximized && !_isFullscreen)
+                WindowState = WindowState.Maximized;
+        }
+
+        private void SaveWindowPlacement()
+        {
+            var s = _workspace.Settings;
+            var bounds = WindowState == WindowState.Normal
+                ? new Rect(Left, Top, Width, Height)
+                : RestoreBounds;
+            if (bounds.Width > 0)
+            {
+                s.WindowLeft = bounds.Left;
+                s.WindowTop = bounds.Top;
+                s.WindowWidth = bounds.Width;
+                s.WindowHeight = bounds.Height;
+            }
+            s.WindowMaximized = WindowState == WindowState.Maximized && !_isFullscreen;
+            _workspace.SaveSettings();
+        }
+
+        #endregion
 
         private void SyncViewsHint()
         {
