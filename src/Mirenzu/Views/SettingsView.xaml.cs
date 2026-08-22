@@ -39,6 +39,10 @@ namespace Mirenzu.Views
             _motionCheck.IsChecked = workspace.Settings.ShowMotionInActivity;
             _fullscreenCheck.IsChecked = workspace.Settings.LaunchFullscreen;
             _diagnosticsCheck.IsChecked = workspace.Settings.DiagnosticsOverlay;
+            SelectByTag(_themeCombo, workspace.Settings.ThemeName ?? "Dark");
+            SelectByTag(_hwDecodeCombo, workspace.Settings.HardwareDecoding ?? "Auto");
+            _brandTitleBox.Text = workspace.Settings.BrandTitle ?? "";
+            _brandLogoBox.Text = workspace.Settings.BrandLogoPath ?? "";
             RefreshStartupViews();
 
             _versionText.Text = "Version " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0");
@@ -71,8 +75,14 @@ namespace Mirenzu.Views
             _workspace.Settings.DiagnosticsOverlay = _diagnosticsCheck.IsChecked == true;
             _workspace.Settings.StartupViewName = _startupView.SelectedItem as string == "(none)"
                 ? null : _startupView.SelectedItem as string;
+            _workspace.Settings.ThemeName = TagOf(_themeCombo) ?? "Dark";
+            _workspace.Settings.HardwareDecoding = TagOf(_hwDecodeCombo) ?? "Auto";
+            _workspace.Settings.BrandTitle = string.IsNullOrWhiteSpace(_brandTitleBox.Text) ? null : _brandTitleBox.Text.Trim();
+            _workspace.Settings.BrandLogoPath = string.IsNullOrWhiteSpace(_brandLogoBox.Text) ? null : _brandLogoBox.Text;
             _workspace.SaveSettings();
+            App.ApplyHardwareDecoding(_workspace.Settings.HardwareDecoding);
             (Window.GetWindow(this) as MainWindow)?.ApplyDiagnosticsOverlay();
+            (Window.GetWindow(this) as MainWindow)?.ApplyBranding();
             SettingsApplied?.Invoke(this, EventArgs.Empty);
         }
 
@@ -97,6 +107,35 @@ namespace Mirenzu.Views
         {
             if (_viewsList.SelectedItem is ViewLayout layout)
                 _workspace.DeleteLayout(layout);
+        }
+
+        private static void SelectByTag(ComboBox combo, string tag)
+        {
+            foreach (ComboBoxItem item in combo.Items)
+                if ((string)item.Tag == tag) { combo.SelectedItem = item; return; }
+            combo.SelectedIndex = 0;
+        }
+
+        private static string TagOf(ComboBox combo) => (combo.SelectedItem as ComboBoxItem)?.Tag as string;
+
+        private void BrowseLogoClicked(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Images (*.png;*.jpg;*.ico)|*.png;*.jpg;*.jpeg;*.ico",
+                Title = "Choose a logo image"
+            };
+            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            {
+                _brandLogoBox.Text = dialog.FileName;
+                SettingChanged(sender, e);
+            }
+        }
+
+        private void ClearLogoClicked(object sender, RoutedEventArgs e)
+        {
+            _brandLogoBox.Text = "";
+            SettingChanged(sender, e);
         }
     }
 }

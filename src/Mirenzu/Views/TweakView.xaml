@@ -51,8 +51,36 @@
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="24,18">
             <StackPanel MaxWidth="640" HorizontalAlignment="Left">
                 <TextBlock x:Name="_editorPlaceholder"
-                           Text="Select a camera to review and adjust its recording configuration."
+                           Text="Select a camera to review and adjust its configuration, or select a site for bulk actions by model."
                            Style="{StaticResource DimText}" FontSize="13"/>
+
+                <!-- bulk-by-model panel (shown when a site is selected) -->
+                <StackPanel x:Name="_bulkPanel" Visibility="Collapsed">
+                    <TextBlock x:Name="_bulkTitle" FontSize="20" FontWeight="Bold"/>
+                    <TextBlock Text="Cameras grouped by device model. Create matching Milestone camera groups or apply recording settings in bulk."
+                               Style="{StaticResource DimText}" Margin="0,2,0,14" TextWrapping="Wrap"/>
+                    <ItemsControl x:Name="_modelList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                            <Button Content="Create Milestone group" Padding="10,4"
+                                                    Click="CreateModelGroupClicked" Tag="{Binding}"/>
+                                            <Button Content="Bulk recording settings" Style="{StaticResource AccentButton}"
+                                                    Padding="10,4" Margin="8,0,0,0" Click="BulkApplyClicked" Tag="{Binding}"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Model}" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource DimText}" FontSize="11.5"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="_bulkStatus" FontSize="12.5" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
 
                 <StackPanel x:Name="_editor" Visibility="Collapsed">
                     <TextBlock x:Name="_editorTitle" FontSize="20" FontWeight="Bold"/>
@@ -181,6 +209,47 @@
                                         Style="{StaticResource AccentButton}" Padding="14,6" Click="SaveStreamsClicked"/>
                             </StackPanel>
                             <TextBlock x:Name="_streamStatus" Margin="0,8,0,0" FontSize="12.5" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- stream usage (which stream is live default / recorded / playback default) -->
+                    <Border x:Name="_usageCard" Style="{StaticResource Card}" Margin="0,0,0,14" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Text="Stream usage" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Assign which streams are used for live, recording and playback (Management Client's Streams tab)."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <ItemsControl x:Name="_usageList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                                            <StackPanel>
+                                                <DockPanel>
+                                                    <TextBlock Text="Stream" Width="90" Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                    <ComboBox ItemsSource="{Binding StreamNames}" SelectedItem="{Binding StreamName, Mode=TwoWay}"
+                                                              Width="220" HorizontalAlignment="Left"/>
+                                                </DockPanel>
+                                                <DockPanel Margin="0,6,0,0">
+                                                    <TextBlock Text="Live mode" Width="90" Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                    <ComboBox ItemsSource="{Binding LiveModes}" SelectedItem="{Binding LiveMode, Mode=TwoWay}"
+                                                              Width="220" HorizontalAlignment="Left"/>
+                                                </DockPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="90,8,0,0">
+                                                    <CheckBox Content="Default live" IsChecked="{Binding LiveDefault, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                    <CheckBox Content="Record" IsChecked="{Binding Record, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                    <CheckBox Content="Default playback" IsChecked="{Binding DefaultPlayback, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                    <CheckBox Content="Use edge" IsChecked="{Binding UseEdge, Mode=TwoWay}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button x:Name="_addStreamButton" Content="Add stream" Padding="12,5" Click="AddStreamClicked"/>
+                                <Button x:Name="_saveUsageButton" Content="Save stream usage" Style="{StaticResource AccentButton}"
+                                        Padding="12,5" Margin="10,0,0,0" Click="SaveUsageClicked"/>
+                            </StackPanel>
+                            <TextBlock x:Name="_usageStatus" Margin="0,8,0,0" FontSize="12.5" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
 

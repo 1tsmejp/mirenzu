@@ -1,41 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ============ Color tokens (MIRENZU brand: indigo/violet on charcoal) ============ -->
-    <Color x:Key="BgColor">#0F1117</Color>
-    <Color x:Key="PanelColor">#14161E</Color>
-    <Color x:Key="ElevatedColor">#1C1F28</Color>
-    <Color x:Key="HoverColor">#242836</Color>
-    <Color x:Key="LineColor">#262B36</Color>
-    <Color x:Key="TextColor">#E5E7EB</Color>
-    <Color x:Key="TextDimColor">#6B7280</Color>
-    <Color x:Key="AccentColor">#6366F1</Color>
-    <Color x:Key="AccentHoverColor">#7A7DF3</Color>
-    <Color x:Key="VioletColor">#7C3AED</Color>
-    <Color x:Key="GreenColor">#4CB782</Color>
-    <Color x:Key="AmberColor">#F2C94C</Color>
-    <Color x:Key="RedColor">#EB5757</Color>
-
-    <SolidColorBrush x:Key="BgBrush" Color="{StaticResource BgColor}"/>
-    <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource PanelColor}"/>
-    <SolidColorBrush x:Key="ElevatedBrush" Color="{StaticResource ElevatedColor}"/>
-    <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}"/>
-    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource LineColor}"/>
-    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}"/>
-    <SolidColorBrush x:Key="TextDimBrush" Color="{StaticResource TextDimColor}"/>
-    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
-    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}"/>
-    <SolidColorBrush x:Key="AccentDimBrush" Color="{StaticResource AccentColor}" Opacity="0.22"/>
-    <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}"/>
-    <SolidColorBrush x:Key="AmberBrush" Color="{StaticResource AmberColor}"/>
-    <SolidColorBrush x:Key="RedBrush" Color="{StaticResource RedColor}"/>
-
-    <SolidColorBrush x:Key="VioletBrush" Color="{StaticResource VioletColor}"/>
-    <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="{StaticResource AccentColor}" Offset="0"/>
-        <GradientStop Color="{StaticResource VioletColor}" Offset="1"/>
-    </LinearGradientBrush>
-
     <FontFamily x:Key="UiFont">pack://application:,,,/Assets/Fonts/#Inter</FontFamily>
     <FontFamily x:Key="IconFont">Segoe MDL2 Assets</FontFamily>
 

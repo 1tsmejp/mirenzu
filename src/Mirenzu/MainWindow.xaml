@@ -12,7 +12,9 @@
             <DockPanel Margin="10,0">
                 <!-- hamburger + wordmark -->
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
-                    <Canvas Width="26" Height="26" Margin="4,0,0,0">
+                    <Image x:Name="_logoImage" Height="28" MaxWidth="120" Margin="4,0,0,0"
+                           Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Canvas x:Name="_logoCanvas" Width="26" Height="26" Margin="4,0,0,0">
                         <Canvas.Resources>
                             <PathGeometry x:Key="Blade" Figures="M 25.2,13 L 21.5,21.8 L 15.2,18 L 18.2,14.9 Z"/>
                         </Canvas.Resources>
@@ -99,6 +101,12 @@
                                 <TextBlock x:Name="_lblTweak" Text="Tweak" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton x:Name="_navReports" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9F9;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                <TextBlock x:Name="_lblReports" Text="Reports" Margin="10,0,0,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            </StackPanel>
+                        </RadioButton>
                         <RadioButton x:Name="_navSettings" Style="{StaticResource NavItem}" GroupName="Nav" Checked="NavChanged">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
@@ -173,6 +181,7 @@
             <views:PlaybackView x:Name="_playbackView" Visibility="Collapsed"/>
             <views:MonitorView x:Name="_monitorView" Visibility="Collapsed"/>
             <views:TweakView x:Name="_tweakView" Visibility="Collapsed"/>
+            <views:ReportsView x:Name="_reportsView" Visibility="Collapsed"/>
             <views:SettingsView x:Name="_settingsView" Visibility="Collapsed"/>
         </Grid>
     </DockPanel>

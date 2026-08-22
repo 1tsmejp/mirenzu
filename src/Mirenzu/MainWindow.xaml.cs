@@ -41,6 +41,7 @@ namespace Mirenzu
             _monitorView.Initialize(_workspace);
             _monitorView.CameraTweakRequested += id => { SwitchTab(3); _tweakView.FocusCamera(id); };
             _tweakView.Initialize(_workspace);
+            _reportsView.Initialize(_workspace);
             _settingsView.Initialize(_workspace);
             _settingsView.SettingsApplied += (s2, e2) =>
             {
@@ -61,6 +62,7 @@ namespace Mirenzu
             if (_workspace.Settings.LaunchFullscreen)
                 EnterFullscreen();
             ApplyDiagnosticsOverlay();
+            ApplyBranding();
 
             await _workspace.ConnectSavedAsync();
 
@@ -78,6 +80,35 @@ namespace Mirenzu
                 _workspace.Monitoring.RefreshAllCaches();
             };
             settle.Start();
+        }
+
+        /// <summary>Custom branding: replaces the wordmark and/or aperture logo in the top bar.</summary>
+        public void ApplyBranding()
+        {
+            _wordmark.Text = string.IsNullOrWhiteSpace(_workspace.Settings.BrandTitle)
+                ? "MIRENZU" : _workspace.Settings.BrandTitle;
+            var logoPath = _workspace.Settings.BrandLogoPath;
+            if (!string.IsNullOrWhiteSpace(logoPath) && System.IO.File.Exists(logoPath))
+            {
+                try
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(logoPath);
+                    bmp.EndInit();
+                    _logoImage.Source = bmp;
+                    _logoImage.Visibility = Visibility.Visible;
+                    _logoCanvas.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    App.Log("Brand logo load: " + ex.Message);
+                }
+            }
+            _logoImage.Visibility = Visibility.Collapsed;
+            _logoCanvas.Visibility = Visibility.Visible;
         }
 
         public void ApplyDiagnosticsOverlay()
@@ -117,6 +148,7 @@ namespace Mirenzu
                 _navPlayback.IsChecked == true ? (UIElement)_playbackView :
                 _navMonitor.IsChecked == true ? _monitorView :
                 _navTweak.IsChecked == true ? (UIElement)_tweakView :
+                _navReports.IsChecked == true ? (UIElement)_reportsView :
                 _navSettings.IsChecked == true ? (UIElement)_settingsView :
                 _liveView;
             if (next == _activeView)
@@ -126,6 +158,7 @@ namespace Mirenzu
             _playbackView.Visibility = Visibility.Collapsed;
             _monitorView.Visibility = Visibility.Collapsed;
             _tweakView.Visibility = Visibility.Collapsed;
+            _reportsView.Visibility = Visibility.Collapsed;
             _settingsView.Visibility = Visibility.Collapsed;
             next.Visibility = Visibility.Visible;
             _activeView = next;
@@ -133,6 +166,8 @@ namespace Mirenzu
                 _tweakView.OnShown();
             else
                 _tweakView.OnHidden(); // stop the config-editor preview stream
+            if (next == _reportsView)
+                _reportsView.OnShown();
 
             // bound decoder load: only the visible tab's grid streams
             _liveView.Grid.SetActive(next == _liveView);
@@ -166,6 +201,7 @@ namespace Mirenzu
             _lblPlayback.Visibility = vis;
             _lblMonitor.Visibility = vis;
             _lblTweak.Visibility = vis;
+            _lblReports.Visibility = vis;
             _lblSettings.Visibility = vis;
             _sidebarToggle.Content = _sidebarCollapsed ? "" : ""; // » to expand, « to collapse
             _sidebarToggle.ToolTip = _sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar";
@@ -221,7 +257,8 @@ namespace Mirenzu
                 case 1: _navPlayback.IsChecked = true; break;
                 case 2: _navMonitor.IsChecked = true; break;
                 case 3: _navTweak.IsChecked = true; break;
-                case 4: _navSettings.IsChecked = true; break;
+                case 4: _navReports.IsChecked = true; break;
+                case 5: _navSettings.IsChecked = true; break;
             }
         }
 
@@ -337,7 +374,8 @@ namespace Mirenzu
             entries.Add(new PaletteEntry { Icon = "⏱", Label = "Go to Playback", Badge = "2", Action = () => SwitchTab(1) });
             entries.Add(new PaletteEntry { Icon = "♡", Label = "Go to Monitor", Badge = "3", Action = () => SwitchTab(2) });
             entries.Add(new PaletteEntry { Icon = "🔧", Label = "Go to Tweak", Badge = "4", Action = () => SwitchTab(3) });
-            entries.Add(new PaletteEntry { Icon = "⚙", Label = "Go to Settings", Badge = "5", Action = () => SwitchTab(4) });
+            entries.Add(new PaletteEntry { Icon = "▤", Label = "Go to Reports", Badge = "5", Action = () => SwitchTab(4) });
+            entries.Add(new PaletteEntry { Icon = "⚙", Label = "Go to Settings", Badge = "6", Action = () => SwitchTab(5) });
             entries.Add(new PaletteEntry { Icon = "⛶", Label = "Toggle fullscreen", Badge = "F11", Action = ToggleFullscreen });
             foreach (var n in new[] { 1, 2, 3, 4, 5, 6 })
                 entries.Add(new PaletteEntry
@@ -455,6 +493,7 @@ namespace Mirenzu
                 case Key.D3: SwitchTab(2); e.Handled = true; break;
                 case Key.D4: SwitchTab(3); e.Handled = true; break;
                 case Key.D5: SwitchTab(4); e.Handled = true; break;
+                case Key.D6: SwitchTab(5); e.Handled = true; break;
                 case Key.F:
                     if (grid?.SelectedTile != null && !grid.SelectedTile.IsEmpty)
                     {

@@ -73,6 +73,49 @@
                 </StackPanel>
             </Border>
 
+            <!-- Appearance / branding / performance -->
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="Appearance &amp; branding" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Theme (applies after restart)" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <ComboBox x:Name="_themeCombo" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                  SelectionChanged="SettingChanged">
+                            <ComboBoxItem Content="MIRENZU Dark" Tag="Dark"/>
+                            <ComboBoxItem Content="Light" Tag="Light"/>
+                            <ComboBoxItem Content="Emerald Dark" Tag="Emerald"/>
+                            <ComboBoxItem Content="Crimson Dark" Tag="Crimson"/>
+                        </ComboBox>
+                        <TextBlock Text="Custom app title" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <TextBox x:Name="_brandTitleBox" Grid.Row="1" Grid.Column="1" Width="240" HorizontalAlignment="Left"
+                                 Margin="0,0,0,8" LostFocus="SettingChanged" ToolTip="Shown in the top-left instead of MIRENZU; blank = default"/>
+                        <TextBlock Text="Custom logo (PNG)" Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBox x:Name="_brandLogoBox" Width="240" IsReadOnly="True"/>
+                            <Button Content="Browse" Padding="10,3" Margin="6,0,0,0" Click="BrowseLogoClicked"/>
+                            <Button Content="Clear" Padding="10,3" Margin="6,0,0,0" Click="ClearLogoClicked"/>
+                        </StackPanel>
+                        <TextBlock Text="Hardware-accelerated decoding" Grid.Row="3" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="_hwDecodeCombo" Grid.Row="3" Grid.Column="1" Width="180" HorizontalAlignment="Left"
+                                  SelectionChanged="SettingChanged">
+                            <ComboBoxItem Content="Auto (recommended)" Tag="Auto"/>
+                            <ComboBoxItem Content="Auto + NVIDIA" Tag="AutoNvidia"/>
+                            <ComboBoxItem Content="NVIDIA only" Tag="OnlyNvidia"/>
+                            <ComboBoxItem Content="Intel only" Tag="OnlyIntel"/>
+                            <ComboBoxItem Content="Off (software)" Tag="Off"/>
+                        </ComboBox>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Saved views management -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>

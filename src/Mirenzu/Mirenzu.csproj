@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Reference Include="System.Security" />
+    <Reference Include="Microsoft.VisualBasic" />
   </ItemGroup>
 
   <ItemGroup>

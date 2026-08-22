@@ -58,5 +58,9 @@ namespace Mirenzu.Models
         public int PlaybackDefaultWindowHours { get; set; } = 24;
         public bool LaunchFullscreen { get; set; } = false;
         public bool DiagnosticsOverlay { get; set; } = false;
+        public string ThemeName { get; set; } = "Dark";
+        public string BrandTitle { get; set; }
+        public string BrandLogoPath { get; set; }
+        public string HardwareDecoding { get; set; } = "Auto";
     }
 }

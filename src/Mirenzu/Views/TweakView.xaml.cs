@@ -16,7 +16,30 @@ namespace Mirenzu.Views
     public class TweakSite
     {
         public string Name { get; set; }
+        public FQID Fqid { get; set; }
         public ObservableCollection<TweakRecorder> Recorders { get; } = new ObservableCollection<TweakRecorder>();
+    }
+
+    /// <summary>Row of the stream-usage editor; maps display names to raw values on save.</summary>
+    public class StreamUsageRow
+    {
+        public StreamUsageChildItem Child { get; set; }
+        public List<string> StreamNames { get; set; }
+        public string StreamName { get; set; }
+        public List<string> LiveModes { get; set; }
+        public string LiveMode { get; set; }
+        public bool LiveDefault { get; set; }
+        public bool Record { get; set; }
+        public bool DefaultPlayback { get; set; }
+        public bool UseEdge { get; set; }
+    }
+
+    public class ModelGroup
+    {
+        public string Model { get; set; }
+        public TweakSite Site { get; set; }
+        public List<TweakCamera> Cameras { get; set; }
+        public string Subtitle => $"{Cameras.Count} camera(s) on {Site.Name}";
     }
 
     public class TweakRecorder
@@ -117,7 +140,7 @@ namespace Mirenzu.Views
                 var sites = new List<TweakSite>();
                 foreach (var (name, fqid) in siteNodes)
                 {
-                    var site = new TweakSite { Name = name };
+                    var site = new TweakSite { Name = name, Fqid = fqid };
                     try
                     {
                         var management = new ManagementServer(fqid);
@@ -186,12 +209,150 @@ namespace Mirenzu.Views
         {
             if (e.NewValue is TweakCamera cam)
                 LoadEditor(cam);
+            else if (e.NewValue is TweakSite site)
+                ShowBulkPanel(site);
         }
+
+        #region Bulk by model
+
+        private void ShowBulkPanel(TweakSite site)
+        {
+            StopPreview();
+            _editor.Visibility = Visibility.Collapsed;
+            _editorPlaceholder.Visibility = Visibility.Collapsed;
+            _bulkPanel.Visibility = Visibility.Visible;
+            _bulkTitle.Text = site.Name + " - bulk by model";
+            _bulkStatus.Text = "";
+            _modelList.ItemsSource = site.Recorders
+                .SelectMany(r => r.Cameras)
+                .GroupBy(c => string.IsNullOrWhiteSpace(c.HardwareConfig?.Model) ? "(unknown model)" : c.HardwareConfig.Model)
+                .OrderByDescending(g => g.Count())
+                .Select(g => new ModelGroup { Model = g.Key, Site = site, Cameras = g.ToList() })
+                .ToList();
+        }
+
+        private async void CreateModelGroupClicked(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is ModelGroup group))
+                return;
+            _bulkStatus.Text = $"Creating camera group '{group.Model}'...";
+            _bulkStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            string error = null;
+            int added = 0;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    var management = new ManagementServer(group.Site.Fqid);
+                    var folder = management.CameraGroupFolder;
+                    CameraGroup target = null;
+                    foreach (CameraGroup existing in folder.CameraGroups)
+                        if (existing.Name == group.Model) { target = existing; break; }
+                    if (target == null)
+                    {
+                        var task = folder.AddDeviceGroup(group.Model, "Created by MIRENZU (grouped by device model)");
+                        for (int i = 0; i < 10 && string.IsNullOrEmpty(task.Path); i++)
+                        {
+                            System.Threading.Thread.Sleep(300);
+                            task.UpdateState();
+                        }
+                        if (string.IsNullOrEmpty(task.Path))
+                            throw new Exception(string.IsNullOrEmpty(task.ErrorText) ? "group creation did not return a path" : task.ErrorText);
+                        target = new CameraGroup(group.Site.Fqid.ServerId, task.Path);
+                    }
+                    foreach (var cam in group.Cameras)
+                    {
+                        try
+                        {
+                            target.CameraFolder.AddDeviceGroupMember(cam.Config.Path);
+                            added++;
+                        }
+                        catch (Exception ex)
+                        {
+                            // already a member is fine; log everything else
+                            App.Log($"Group member {cam.Name}: {ex.Message}");
+                        }
+                    }
+                }
+                catch (VideoOS.Platform.NotAuthorizedMIPException)
+                {
+                    error = "Your account does not have configuration rights on this site.";
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+            });
+            if (error == null)
+            {
+                _bulkStatus.Text = $"Camera group '{group.Model}' ready - {added} camera(s) added (already-present members are skipped).";
+                _bulkStatus.Foreground = (Brush)FindResource("GreenBrush");
+            }
+            else
+            {
+                _bulkStatus.Text = "Group creation failed: " + error;
+                _bulkStatus.Foreground = (Brush)FindResource("RedBrush");
+            }
+        }
+
+        private async void BulkApplyClicked(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is ModelGroup group))
+                return;
+            var dialog = new Mirenzu.Windows.BulkApplyWindow(group.Model, group.Cameras.Count)
+            { Owner = Window.GetWindow(this) };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            _bulkStatus.Text = $"Applying settings to {group.Cameras.Count} camera(s)...";
+            _bulkStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            int ok = 0;
+            var errors = new List<string>();
+            await Task.Run(() =>
+            {
+                foreach (var cam in group.Cameras)
+                {
+                    try
+                    {
+                        var c = cam.Config;
+                        if (dialog.RecordingEnabled.HasValue) c.RecordingEnabled = dialog.RecordingEnabled.Value;
+                        if (dialog.Framerate.HasValue) c.RecordingFramerate = dialog.Framerate.Value;
+                        if (dialog.KeyframesOnly.HasValue) c.RecordKeyframesOnly = dialog.KeyframesOnly.Value;
+                        if (dialog.PrebufferSeconds.HasValue)
+                        {
+                            c.PrebufferEnabled = dialog.PrebufferSeconds.Value > 0;
+                            if (dialog.PrebufferSeconds.Value > 0)
+                                c.PrebufferSeconds = dialog.PrebufferSeconds.Value;
+                        }
+                        c.Save();
+                        ok++;
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"{cam.Name}: {ex.Message}");
+                        App.Log($"Bulk apply {cam.Name}: {ex.Message}");
+                    }
+                }
+            });
+            if (errors.Count == 0)
+            {
+                _bulkStatus.Text = $"Applied to all {ok} camera(s).";
+                _bulkStatus.Foreground = (Brush)FindResource("GreenBrush");
+            }
+            else
+            {
+                _bulkStatus.Text = $"Applied to {ok} camera(s); {errors.Count} failed. First error: {errors[0]}";
+                _bulkStatus.Foreground = (Brush)FindResource("AmberBrush");
+            }
+        }
+
+        #endregion
 
         private void LoadEditor(TweakCamera cam)
         {
             _current = cam;
             _editorPlaceholder.Visibility = Visibility.Collapsed;
+            _bulkPanel.Visibility = Visibility.Collapsed;
             _editor.Visibility = Visibility.Visible;
             _editorTitle.Text = cam.Name;
             _editorSubtitle.Text = $"{cam.SiteName}  ·  {cam.HardwareName}";
@@ -362,6 +523,8 @@ namespace Mirenzu.Views
 
         private DeviceDriverSettings _currentDriverSettings;
         private List<StreamGroup> _streamGroupsData = new List<StreamGroup>();
+        private StreamDefinition _currentStreamDefinition;
+        private List<StreamUsageRow> _usageRows = new List<StreamUsageRow>();
         private int _detailLoadToken;
 
         private async Task LoadDeviceDetailsAsync(TweakCamera cam)
@@ -370,6 +533,8 @@ namespace Mirenzu.Views
             _detailStatus.Text = "Loading device details...";
             _deviceInfoCard.Visibility = Visibility.Collapsed;
             _streamsCard.Visibility = Visibility.Collapsed;
+            _usageCard.Visibility = Visibility.Collapsed;
+            _usageStatus.Text = "";
 
             List<InfoRow> info = null;
             List<StreamGroup> groups = null;
@@ -444,8 +609,54 @@ namespace Mirenzu.Views
                 }
             });
 
+            // stream usage rows (which stream is live default / recorded / playback default)
+            List<StreamUsageRow> usageRows = null;
+            StreamDefinition streamDefinition = null;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    usageRows = new List<StreamUsageRow>();
+                    foreach (StreamDefinition definition in cam.Config.StreamFolder.Streams)
+                    {
+                        streamDefinition = definition;
+                        foreach (StreamUsageChildItem child in definition.StreamUsageChildItems)
+                        {
+                            var streamValues = child.StreamReferenceIdValues ?? new Dictionary<string, string>();
+                            var liveValues = child.LiveModeValues ?? new Dictionary<string, string>();
+                            usageRows.Add(new StreamUsageRow
+                            {
+                                Child = child,
+                                StreamNames = streamValues.Keys.ToList(),
+                                StreamName = streamValues.FirstOrDefault(kv => kv.Value == child.StreamReferenceId).Key
+                                             ?? child.StreamReferenceId,
+                                LiveModes = liveValues.Keys.ToList(),
+                                LiveMode = liveValues.FirstOrDefault(kv => kv.Value == child.LiveMode).Key ?? child.LiveMode,
+                                LiveDefault = child.LiveDefault,
+                                Record = child.Record,
+                                DefaultPlayback = child.DefaultPlayback,
+                                UseEdge = child.UseEdge
+                            });
+                        }
+                        break; // one stream definition per camera
+                    }
+                }
+                catch (Exception ex)
+                {
+                    App.Log("Stream usage load: " + ex.Message);
+                }
+            });
+
             if (token != _detailLoadToken)
                 return; // user already switched camera
+
+            _currentStreamDefinition = streamDefinition;
+            _usageRows = usageRows ?? new List<StreamUsageRow>();
+            if (_usageRows.Count > 0)
+            {
+                _usageList.ItemsSource = _usageRows;
+                _usageCard.Visibility = Visibility.Visible;
+            }
 
             if (info != null && info.Count > 0)
             {
@@ -488,6 +699,92 @@ namespace Mirenzu.Views
                 return null;
             var idx = driverPath.LastIndexOf('[');
             return idx > 0 ? driverPath.Substring(0, idx).TrimEnd() : driverPath;
+        }
+
+        private async void AddStreamClicked(object sender, RoutedEventArgs e)
+        {
+            var definition = _currentStreamDefinition;
+            var cam = _current;
+            if (definition == null || cam == null)
+                return;
+            _addStreamButton.IsEnabled = false;
+            _usageStatus.Text = "Adding stream...";
+            _usageStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            string error = null;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    definition.AddStream();
+                    definition.Save();
+                }
+                catch (VideoOS.Platform.NotAuthorizedMIPException) { error = "Your account does not have configuration rights on this site."; }
+                catch (Exception ex) { error = ex.Message; }
+            });
+            _addStreamButton.IsEnabled = true;
+            if (error == null)
+            {
+                _usageStatus.Text = "Stream added - reloading...";
+                _usageStatus.Foreground = (Brush)FindResource("GreenBrush");
+                _ = LoadDeviceDetailsAsync(cam); // refresh usage rows with the new stream
+            }
+            else
+            {
+                _usageStatus.Text = "Add stream failed: " + error;
+                _usageStatus.Foreground = (Brush)FindResource("RedBrush");
+            }
+        }
+
+        private async void SaveUsageClicked(object sender, RoutedEventArgs e)
+        {
+            var definition = _currentStreamDefinition;
+            var rows = _usageRows;
+            if (definition == null || rows.Count == 0)
+                return;
+            _saveUsageButton.IsEnabled = false;
+            _usageStatus.Text = "Saving...";
+            _usageStatus.Foreground = (Brush)FindResource("TextDimBrush");
+            string error = null;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    foreach (var row in rows)
+                    {
+                        var child = row.Child;
+                        var streamValues = child.StreamReferenceIdValues ?? new Dictionary<string, string>();
+                        if (row.StreamName != null && streamValues.TryGetValue(row.StreamName, out var streamId))
+                            child.StreamReferenceId = streamId;
+                        var liveValues = child.LiveModeValues ?? new Dictionary<string, string>();
+                        if (row.LiveMode != null && liveValues.TryGetValue(row.LiveMode, out var liveMode))
+                            child.LiveMode = liveMode;
+                        child.LiveDefault = row.LiveDefault;
+                        child.Record = row.Record;
+                        child.DefaultPlayback = row.DefaultPlayback;
+                        child.UseEdge = row.UseEdge;
+                    }
+                    definition.Save();
+                }
+                catch (VideoOS.Platform.Proxy.ConfigApi.ValidateResultException vex)
+                {
+                    var first = vex.ValidateResult?.ErrorResults?.FirstOrDefault();
+                    error = first != null ? $"Rejected by server: {first.ErrorText}" : "Rejected by server: " + vex.Message;
+                }
+                catch (VideoOS.Platform.NotAuthorizedMIPException) { error = "Your account does not have configuration rights on this site."; }
+                catch (Exception ex) { error = ex.Message; }
+            });
+            _saveUsageButton.IsEnabled = true;
+            if (error == null)
+            {
+                _usageStatus.Text = "Stream usage saved.";
+                _usageStatus.Foreground = (Brush)FindResource("GreenBrush");
+            }
+            else
+            {
+                App.Log("Stream usage save: " + error);
+                _usageStatus.Text = error;
+                _usageStatus.Foreground = (Brush)FindResource("RedBrush");
+            }
         }
 
         private async void SaveStreamsClicked(object sender, RoutedEventArgs e)
