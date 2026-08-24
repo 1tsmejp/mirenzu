@@ -122,10 +122,12 @@ namespace Mirenzu.Services
             new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEB, 0x57, 0x57));
         public static readonly System.Windows.Media.Brush Unknown =
             new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8A, 0x8F, 0x98));
+        public static readonly System.Windows.Media.Brush Warning =
+            new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF2, 0xC9, 0x4C));
 
         static HealthBrushes()
         {
-            Up.Freeze(); Down.Freeze(); Unknown.Freeze();
+            Up.Freeze(); Down.Freeze(); Unknown.Freeze(); Warning.Freeze();
         }
 
         public static System.Windows.Media.Brush For(HealthLevel level) =>

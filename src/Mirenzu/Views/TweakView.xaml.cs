@@ -309,7 +309,7 @@ namespace Mirenzu.Views
         {
             if (!((sender as FrameworkElement)?.Tag is ModelGroup group))
                 return;
-            var dialog = new Mirenzu.Windows.BulkApplyWindow(group.Model, group.Cameras.Count)
+            var dialog = new Mirenzu.Windows.BulkApplyWindow(group)
             { Owner = Window.GetWindow(this) };
             if (dialog.ShowDialog() != true)
                 return;
@@ -328,17 +328,7 @@ namespace Mirenzu.Views
                         index * 100.0 / group.Cameras.Count);
                     try
                     {
-                        var c = cam.Config;
-                        if (dialog.RecordingEnabled.HasValue) c.RecordingEnabled = dialog.RecordingEnabled.Value;
-                        if (dialog.Framerate.HasValue) c.RecordingFramerate = dialog.Framerate.Value;
-                        if (dialog.KeyframesOnly.HasValue) c.RecordKeyframesOnly = dialog.KeyframesOnly.Value;
-                        if (dialog.PrebufferSeconds.HasValue)
-                        {
-                            c.PrebufferEnabled = dialog.PrebufferSeconds.Value > 0;
-                            if (dialog.PrebufferSeconds.Value > 0)
-                                c.PrebufferSeconds = dialog.PrebufferSeconds.Value;
-                        }
-                        c.Save();
+                        BulkApplyToCamera(cam.Config, dialog);
                         ok++;
                     }
                     catch (Exception ex)
@@ -359,6 +349,95 @@ namespace Mirenzu.Views
                 _bulkStatus.Text = $"Applied to {ok} camera(s); {errors.Count} failed. First error: {errors[0]}";
                 _bulkStatus.Foreground = (Brush)FindResource("AmberBrush");
                 task.Fail($"{ok} ok, {errors.Count} failed: {errors[0]}");
+            }
+        }
+
+        /// <summary>Pushes every section of the bulk dialog (general, recording, driver
+        /// stream settings, stream usage) onto one camera. Throws on the first failure
+        /// so the caller can report it per camera.</summary>
+        private static void BulkApplyToCamera(Camera c, Mirenzu.Windows.BulkApplyWindow dialog)
+        {
+            bool typedTouched = false;
+            if (dialog.CameraEnabled.HasValue) { c.Enabled = dialog.CameraEnabled.Value; typedTouched = true; }
+            if (dialog.RecordingEnabled.HasValue) { c.RecordingEnabled = dialog.RecordingEnabled.Value; typedTouched = true; }
+            if (dialog.Framerate.HasValue) { c.RecordingFramerate = dialog.Framerate.Value; typedTouched = true; }
+            if (dialog.KeyframesOnly.HasValue) { c.RecordKeyframesOnly = dialog.KeyframesOnly.Value; typedTouched = true; }
+            if (dialog.PrebufferSeconds.HasValue)
+            {
+                c.PrebufferEnabled = dialog.PrebufferSeconds.Value > 0;
+                if (dialog.PrebufferSeconds.Value > 0)
+                    c.PrebufferSeconds = dialog.PrebufferSeconds.Value;
+                typedTouched = true;
+            }
+            if (dialog.ManualTimeout.HasValue) { c.ManualRecordingTimeoutEnabled = dialog.ManualTimeout.Value; typedTouched = true; }
+            if (dialog.ManualTimeoutMinutes.HasValue) { c.ManualRecordingTimeoutMinutes = dialog.ManualTimeoutMinutes.Value; typedTouched = true; }
+            if (dialog.EdgeStorage.HasValue) { c.EdgeStorageEnabled = dialog.EdgeStorage.Value; typedTouched = true; }
+            if (typedTouched)
+                c.Save();
+
+            // driver stream settings: rows are matched per stream index by display key,
+            // because the raw keys embed each camera's own stream GUID
+            if (dialog.StreamChanges.Count > 0)
+            {
+                DeviceDriverSettings settings = null;
+                foreach (DeviceDriverSettings s in c.DeviceDriverSettingsFolder.DeviceDriverSettings) { settings = s; break; }
+                if (settings != null)
+                {
+                    bool touched = false;
+                    int index = 0;
+                    foreach (StreamChildItem stream in settings.StreamChildItems)
+                    {
+                        foreach (var change in dialog.StreamChanges)
+                        {
+                            if (change.StreamIndex != index)
+                                continue;
+                            string key = stream.Properties.KeysFullName
+                                .FirstOrDefault(k => DisplayKeyOf(k) == change.DisplayKey);
+                            if (key != null)
+                            {
+                                stream.Properties.SetValue(key, change.Value);
+                                touched = true;
+                            }
+                        }
+                        index++;
+                    }
+                    if (touched)
+                        settings.Save();
+                }
+            }
+
+            // stream usage: applied by row index; stream/live-mode names resolve through
+            // each camera's own display->raw dictionaries (same-model cameras share them)
+            if (dialog.UsageApplies.Count > 0)
+            {
+                StreamDefinition definition = null;
+                foreach (StreamDefinition d in c.StreamFolder.Streams) { definition = d; break; }
+                if (definition != null)
+                {
+                    var children = new List<StreamUsageChildItem>();
+                    foreach (StreamUsageChildItem child in definition.StreamUsageChildItems)
+                        children.Add(child);
+                    bool touched = false;
+                    foreach (var apply in dialog.UsageApplies)
+                    {
+                        if (apply.Index < 0 || apply.Index >= children.Count)
+                            continue;
+                        var child = children[apply.Index];
+                        var streamValues = child.StreamReferenceIdValues ?? new Dictionary<string, string>();
+                        if (apply.StreamName != null && streamValues.TryGetValue(apply.StreamName, out var streamId))
+                            child.StreamReferenceId = streamId;
+                        var liveValues = child.LiveModeValues ?? new Dictionary<string, string>();
+                        if (apply.LiveMode != null && liveValues.TryGetValue(apply.LiveMode, out var liveMode))
+                            child.LiveMode = liveMode;
+                        child.LiveDefault = apply.LiveDefault;
+                        child.Record = apply.Record;
+                        child.DefaultPlayback = apply.DefaultPlayback;
+                        child.UseEdge = apply.UseEdge;
+                        touched = true;
+                    }
+                    if (touched)
+                        definition.Save();
+                }
             }
         }
 
@@ -592,31 +671,7 @@ namespace Mirenzu.Views
                 // per-stream device settings (the Management Client 'Settings' numbers)
                 try
                 {
-                    groups = new List<StreamGroup>();
-                    foreach (DeviceDriverSettings settings in cam.Config.DeviceDriverSettingsFolder.DeviceDriverSettings)
-                    {
-                        driverSettings = settings;
-                        int streamNo = 1;
-                        foreach (StreamChildItem stream in settings.StreamChildItems)
-                        {
-                            var group = new StreamGroup { Title = "Video stream " + streamNo++ };
-                            foreach (string key in stream.Properties.KeysFullName)
-                            {
-                                string value = null;
-                                try { value = stream.Properties.GetValue(key); } catch { }
-                                group.Rows.Add(new PropRow
-                                {
-                                    FullKey = key,
-                                    DisplayKey = DisplayKeyOf(key),
-                                    Value = value,
-                                    Original = value
-                                });
-                            }
-                            if (group.Rows.Count > 0)
-                                groups.Add(group);
-                        }
-                        break; // one settings object per camera
-                    }
+                    groups = ReadStreamGroups(cam.Config, out driverSettings);
                 }
                 catch (Exception ex)
                 {
@@ -632,30 +687,7 @@ namespace Mirenzu.Views
             {
                 try
                 {
-                    usageRows = new List<StreamUsageRow>();
-                    foreach (StreamDefinition definition in cam.Config.StreamFolder.Streams)
-                    {
-                        streamDefinition = definition;
-                        foreach (StreamUsageChildItem child in definition.StreamUsageChildItems)
-                        {
-                            var streamValues = child.StreamReferenceIdValues ?? new Dictionary<string, string>();
-                            var liveValues = child.LiveModeValues ?? new Dictionary<string, string>();
-                            usageRows.Add(new StreamUsageRow
-                            {
-                                Child = child,
-                                StreamNames = streamValues.Keys.ToList(),
-                                StreamName = streamValues.FirstOrDefault(kv => kv.Value == child.StreamReferenceId).Key
-                                             ?? child.StreamReferenceId,
-                                LiveModes = liveValues.Keys.ToList(),
-                                LiveMode = liveValues.FirstOrDefault(kv => kv.Value == child.LiveMode).Key ?? child.LiveMode,
-                                LiveDefault = child.LiveDefault,
-                                Record = child.Record,
-                                DefaultPlayback = child.DefaultPlayback,
-                                UseEdge = child.UseEdge
-                            });
-                        }
-                        break; // one stream definition per camera
-                    }
+                    usageRows = ReadUsageRows(cam.Config, out streamDefinition);
                 }
                 catch (Exception ex)
                 {
@@ -689,6 +721,70 @@ namespace Mirenzu.Views
             _detailStatus.Text = error != null ? "Some device details unavailable: " + Shorten(error) : "";
         }
 
+        /// <summary>Per-stream driver settings of a camera as editable rows (also used
+        /// by the bulk dialog to load the reference camera's values).</summary>
+        internal static List<StreamGroup> ReadStreamGroups(Camera config, out DeviceDriverSettings driverSettings)
+        {
+            driverSettings = null;
+            var groups = new List<StreamGroup>();
+            foreach (DeviceDriverSettings settings in config.DeviceDriverSettingsFolder.DeviceDriverSettings)
+            {
+                driverSettings = settings;
+                int streamNo = 1;
+                foreach (StreamChildItem stream in settings.StreamChildItems)
+                {
+                    var group = new StreamGroup { Title = "Video stream " + streamNo++ };
+                    foreach (string key in stream.Properties.KeysFullName)
+                    {
+                        string value = null;
+                        try { value = stream.Properties.GetValue(key); } catch { }
+                        group.Rows.Add(new PropRow
+                        {
+                            FullKey = key,
+                            DisplayKey = DisplayKeyOf(key),
+                            Value = value,
+                            Original = value
+                        });
+                    }
+                    if (group.Rows.Count > 0)
+                        groups.Add(group);
+                }
+                break; // one settings object per camera
+            }
+            return groups;
+        }
+
+        /// <summary>Stream-usage rows of a camera (also used by the bulk dialog).</summary>
+        internal static List<StreamUsageRow> ReadUsageRows(Camera config, out StreamDefinition streamDefinition)
+        {
+            streamDefinition = null;
+            var rows = new List<StreamUsageRow>();
+            foreach (StreamDefinition definition in config.StreamFolder.Streams)
+            {
+                streamDefinition = definition;
+                foreach (StreamUsageChildItem child in definition.StreamUsageChildItems)
+                {
+                    var streamValues = child.StreamReferenceIdValues ?? new Dictionary<string, string>();
+                    var liveValues = child.LiveModeValues ?? new Dictionary<string, string>();
+                    rows.Add(new StreamUsageRow
+                    {
+                        Child = child,
+                        StreamNames = streamValues.Keys.ToList(),
+                        StreamName = streamValues.FirstOrDefault(kv => kv.Value == child.StreamReferenceId).Key
+                                     ?? child.StreamReferenceId,
+                        LiveModes = liveValues.Keys.ToList(),
+                        LiveMode = liveValues.FirstOrDefault(kv => kv.Value == child.LiveMode).Key ?? child.LiveMode,
+                        LiveDefault = child.LiveDefault,
+                        Record = child.Record,
+                        DefaultPlayback = child.DefaultPlayback,
+                        UseEdge = child.UseEdge
+                    });
+                }
+                break; // one stream definition per camera
+            }
+            return rows;
+        }
+
         /// <summary>Adds generic property-bag rows (serial, MAC, firmware, ...) with readable names.</summary>
         private static void AppendPropertyRows(List<InfoRow> info, ConfigurationApiProperties properties)
         {
@@ -702,7 +798,7 @@ namespace Mirenzu.Views
         }
 
         /// <summary>"Stream:0.0.1/FPS/{guid}" -> "FPS"; plain keys pass through.</summary>
-        private static string DisplayKeyOf(string key)
+        internal static string DisplayKeyOf(string key)
         {
             var parts = key.Split('/');
             var core = parts.Length >= 2 ? parts[parts.Length - 2] : parts[0];

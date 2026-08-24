@@ -233,12 +233,14 @@ namespace Mirenzu.Services
                 "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
         /// <summary>
-        /// Loads XProtect view groups/views per site through the Configuration API.
-        /// (ClientControl.GetViewGroupItems throws "Cannot work with View Groups in
-        /// standalone SDK" - it is Smart Client plugin-only, so the config walk is
-        /// the only standalone route.) Camera ids are extracted per view position as
-        /// ordered candidate GUIDs; the first that resolves as a camera wins at load
-        /// time, so schema differences between XProtect versions don't break us.
+        /// Loads the XProtect views the logged-in user can see. Primary route:
+        /// Configuration.GetViewGroups()/GetViewGroup(id) - the same server calls
+        /// Smart Client makes, so the server applies the user's role permissions
+        /// (Management Client pushes those to the view groups). Fallback for older
+        /// servers / admin-only setups: the Config API ViewGroupFolder walk.
+        /// Camera ids are extracted per view position as ordered candidate GUIDs;
+        /// the first that resolves as a camera wins at load time, so schema
+        /// differences between XProtect versions don't break us.
         /// </summary>
         public async System.Threading.Tasks.Task LoadXProtectViewsAsync()
         {
@@ -249,25 +251,11 @@ namespace Mirenzu.Services
             var task = TaskCenter.Start("Load XProtect views");
             var result = await System.Threading.Tasks.Task.Run(() =>
             {
-                var roots = new List<object>();
-                int done = 0;
-                foreach (var (name, fqid) in sites)
+                var roots = LoadUserScopedViews(task, sites.Count > 0 ? sites[0].Name : "XProtect");
+                if (CountXpViews(roots) == 0)
                 {
-                    task.Update($"Reading views on {name}...", done++ * 100.0 / sites.Count);
-                    try
-                    {
-                        var management = new VideoOS.Platform.ConfigurationItems.ManagementServer(fqid);
-                        var siteGroup = new ViewModels.XpViewGroupViewModel { Name = name };
-                        foreach (VideoOS.Platform.ConfigurationItems.ViewGroup group in
-                                 management.ViewGroupFolder.ViewGroups)
-                            AddXpGroup(siteGroup.Items, group, name, depth: 0);
-                        if (siteGroup.Items.Count > 0)
-                            roots.Add(siteGroup);
-                    }
-                    catch (Exception ex)
-                    {
-                        App.Log($"XProtect views for {name}: {ex.Message}");
-                    }
+                    App.Log("XProtect views: user-scoped fetch returned none, falling back to Config API walk");
+                    roots = LoadConfigWalkViews(task, sites);
                 }
                 return roots;
             });
@@ -276,6 +264,163 @@ namespace Mirenzu.Services
                 XpViewTree.Add(root);
             int viewCount = CountXpViews(result);
             task.Complete($"{viewCount} view(s) found");
+        }
+
+        /// <summary>Permission-filtered view groups via the server command channel (what Smart Client uses).</summary>
+        private List<object> LoadUserScopedViews(AppTask task, string siteName)
+        {
+            var roots = new List<object>();
+            try
+            {
+                var groups = Configuration.Instance.GetViewGroups();
+                App.Log($"XProtect views: server returned {groups.Count} user view group(s)");
+                int done = 0;
+                foreach (var info in groups)
+                {
+                    task.Update($"Reading view group '{info.Name}'...", done++ * 100.0 / groups.Count);
+                    try
+                    {
+                        var group = Configuration.Instance.GetViewGroup(info.Id);
+                        var xml = group?.ViewGroupData?.ViewGroupDataXml;
+                        var node = new ViewModels.XpViewGroupViewModel { Name = info.Name };
+                        if (xml != null)
+                            ParseXpViewXml(xml, node, siteName, depth: 0);
+                        if (node.Items.Count > 0)
+                            roots.Add(node);
+                        else
+                            App.Log($"View group '{info.Name}': no views found in its XML");
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Log($"View group '{info.Name}': {ex.Message}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log("User view groups: " + ex.Message);
+            }
+            return roots;
+        }
+
+        /// <summary>
+        /// Walks Smart Client view-group XML. The schema shifts between XProtect
+        /// versions, so this is deliberately loose: "View" elements become views,
+        /// "ViewGroup"/"Group" elements become subgroups, anything else is a
+        /// transparent container that is recursed through.
+        /// </summary>
+        private void ParseXpViewXml(System.Xml.XmlNode node, ViewModels.XpViewGroupViewModel target,
+            string siteName, int depth)
+        {
+            if (depth > 14)
+                return;
+            foreach (System.Xml.XmlNode child in node.ChildNodes)
+            {
+                if (!(child is System.Xml.XmlElement element))
+                    continue;
+                if (element.LocalName.Equals("View", StringComparison.OrdinalIgnoreCase))
+                {
+                    var view = MakeXpView(element, siteName);
+                    if (view != null)
+                        target.Items.Add(view);
+                }
+                else if (element.LocalName.Equals("ViewGroup", StringComparison.OrdinalIgnoreCase) ||
+                         element.LocalName.Equals("Group", StringComparison.OrdinalIgnoreCase))
+                {
+                    var sub = new ViewModels.XpViewGroupViewModel { Name = XmlNameOf(element) ?? "Group" };
+                    ParseXpViewXml(element, sub, siteName, depth + 1);
+                    if (sub.Items.Count > 0)
+                        target.Items.Add(sub);
+                }
+                else
+                {
+                    ParseXpViewXml(element, target, siteName, depth + 1);
+                }
+            }
+        }
+
+        private ViewModels.XpViewViewModel MakeXpView(System.Xml.XmlElement viewElement, string siteName)
+        {
+            var vm = new ViewModels.XpViewViewModel
+            {
+                Name = XmlNameOf(viewElement) ?? "View",
+                SiteName = siteName
+            };
+            var itemElements = new List<System.Xml.XmlElement>();
+            CollectViewItems(viewElement, itemElements, 0);
+            // no recognizable per-position items: fall back to one blob of candidates
+            var sources = itemElements.Count > 0
+                ? itemElements.Select(e => e.OuterXml)
+                : new[] { viewElement.OuterXml };
+            foreach (var xml in sources)
+            {
+                var candidates = new List<Guid>();
+                foreach (System.Text.RegularExpressions.Match match in CameraGuidRegex.Matches(xml))
+                    if (Guid.TryParse(match.Groups[1].Value, out var id) && !candidates.Contains(id))
+                        candidates.Add(id);
+                foreach (System.Text.RegularExpressions.Match match in GuidRegex.Matches(xml))
+                    if (Guid.TryParse(match.Value, out var id) && !candidates.Contains(id))
+                        candidates.Add(id);
+                if (candidates.Count > 0)
+                    vm.ItemCandidates.Add(candidates);
+            }
+            return vm.ItemCandidates.Count > 0 ? vm : null;
+        }
+
+        private static void CollectViewItems(System.Xml.XmlElement element,
+            List<System.Xml.XmlElement> result, int depth)
+        {
+            if (depth > 10)
+                return;
+            foreach (System.Xml.XmlNode child in element.ChildNodes)
+            {
+                if (!(child is System.Xml.XmlElement childElement))
+                    continue;
+                if (childElement.LocalName.Equals("ViewItem", StringComparison.OrdinalIgnoreCase))
+                    result.Add(childElement);
+                else
+                    CollectViewItems(childElement, result, depth + 1);
+            }
+        }
+
+        private static string XmlNameOf(System.Xml.XmlElement element)
+        {
+            var attr = element.GetAttribute("Name");
+            if (!string.IsNullOrWhiteSpace(attr))
+                return attr;
+            foreach (System.Xml.XmlNode child in element.ChildNodes)
+                if (child is System.Xml.XmlElement ce &&
+                    (ce.LocalName.Equals("Name", StringComparison.OrdinalIgnoreCase) ||
+                     ce.LocalName.Equals("DisplayName", StringComparison.OrdinalIgnoreCase)) &&
+                    !string.IsNullOrWhiteSpace(ce.InnerText))
+                    return ce.InnerText.Trim();
+            return null;
+        }
+
+        /// <summary>Fallback: Config API ViewGroupFolder walk (needs configuration read access).</summary>
+        private List<object> LoadConfigWalkViews(AppTask task, List<(string Name, FQID Fqid)> sites)
+        {
+            var roots = new List<object>();
+            int done = 0;
+            foreach (var (name, fqid) in sites)
+            {
+                task.Update($"Reading views on {name}...", done++ * 100.0 / sites.Count);
+                try
+                {
+                    var management = new VideoOS.Platform.ConfigurationItems.ManagementServer(fqid);
+                    var siteGroup = new ViewModels.XpViewGroupViewModel { Name = name };
+                    foreach (VideoOS.Platform.ConfigurationItems.ViewGroup group in
+                             management.ViewGroupFolder.ViewGroups)
+                        AddXpGroup(siteGroup.Items, group, name, depth: 0);
+                    if (siteGroup.Items.Count > 0)
+                        roots.Add(siteGroup);
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"XProtect views for {name}: {ex.Message}");
+                }
+            }
+            return roots;
         }
 
         private void AddXpGroup(ObservableCollection<object> target,

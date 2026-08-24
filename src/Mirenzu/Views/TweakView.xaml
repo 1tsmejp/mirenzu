@@ -57,7 +57,7 @@
                 <!-- bulk-by-model panel (shown when a site is selected) -->
                 <StackPanel x:Name="_bulkPanel" Visibility="Collapsed">
                     <TextBlock x:Name="_bulkTitle" FontSize="20" FontWeight="Bold"/>
-                    <TextBlock Text="Cameras grouped by device model. Create matching Milestone camera groups or apply recording settings in bulk."
+                    <TextBlock Text="Cameras grouped by device model. Create matching Milestone camera groups or push any single-camera setting (recording, driver stream settings, stream usage) to the whole model in one go."
                                Style="{StaticResource DimText}" Margin="0,2,0,14" TextWrapping="Wrap"/>
                     <ItemsControl x:Name="_modelList">
                         <ItemsControl.ItemTemplate>
@@ -67,7 +67,7 @@
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                                             <Button Content="Create Milestone group" Padding="10,4"
                                                     Click="CreateModelGroupClicked" Tag="{Binding}"/>
-                                            <Button Content="Bulk recording settings" Style="{StaticResource AccentButton}"
+                                            <Button Content="Bulk settings" Style="{StaticResource AccentButton}"
                                                     Padding="10,4" Margin="8,0,0,0" Click="BulkApplyClicked" Tag="{Binding}"/>
                                         </StackPanel>
                                         <StackPanel>

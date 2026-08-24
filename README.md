@@ -31,11 +31,18 @@ one camera tree, one search index, and one video wall.
   playback controller — every tile scrubs in sync
 - Timeline with recording bands, clickable time ticks, date/time jump, variable
   speed forward/reverse, and bookmark creation at the cursor
+- **User watermark** toggle: overlay the reviewing user's name and machine on
+  every playback tile for accountable video review
+- **Video export**: MKV (original quality) or AVI (re-encoded, with optional
+  burned-in timestamp and user watermark) for any cameras on the wall, with
+  live progress in the Task Center
 
 ### Monitor
 - Real-time health across all sites via each site's Event Server: per-site cards,
   camera up/down counts, critical-events feed, offline drill-down
-- Per-recorder **storage & retention** overview
+- Per-recorder **storage & retention** overview with **live drive usage** —
+  used / free space and a color-coded usage bar straight from each recording
+  server's Status API
 - Click any camera to jump straight into its configuration
 
 ### Tweak
@@ -44,13 +51,16 @@ one camera tree, one search index, and one video wall.
   actual per-stream device settings (FPS / codec / resolution / bitrate) and
   **stream usage** (default live / recording / playback streams, add streams)
 - **Bulk by model**: group a site's cameras by device model, create matching
-  Milestone camera groups, and apply recording settings to every camera of a
-  model in one action
+  Milestone camera groups, and push *any* single-camera setting — recording,
+  driver stream settings, stream usage — to every camera of a model in one action
 
 ### Reports
 - Built-in [MilestonePSTools](https://www.milestonepstools.com/) integration:
-  one-click per-user module install, full camera reports and storage-usage
-  summaries rendered in a sortable grid with CSV export
+  one-click per-user module install/check, camera / storage / stream / role /
+  basic-user / client-profile reports rendered in a sortable grid with CSV export
+- **Admin tools**: export the whole VMS configuration to a folder, create basic
+  users, add/remove role members, and flip adaptive streaming on every Smart
+  Client profile
 
 ### Everywhere
 - `Ctrl+K` command palette: fuzzy-search every camera, device group, saved view

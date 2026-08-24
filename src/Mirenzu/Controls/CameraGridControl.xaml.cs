@@ -89,6 +89,22 @@ namespace Mirenzu.Controls
                 tile.SetCarouselInterval(_workspace.Settings.TileCarouselSeconds);
         }
 
+        /// <summary>Applies the reviewing-user watermark to every tile (null user clears it).</summary>
+        public void SetWatermark(string user, string detail)
+        {
+            foreach (var tile in _tiles)
+                tile.SetWatermark(user, detail);
+        }
+
+        /// <summary>Every camera currently assigned to a visible tile (rotations included).</summary>
+        public List<Item> AssignedCameras()
+        {
+            var result = new List<Item>();
+            for (int i = 0; i < Rows * Cols && i < _tiles.Count; i++)
+                result.AddRange(_tiles[i].Cameras);
+            return result;
+        }
+
         #region Layout / geometry
 
         public void SetGrid(int rows, int cols)

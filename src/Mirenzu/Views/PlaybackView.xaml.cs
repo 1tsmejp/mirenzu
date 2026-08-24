@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -29,6 +30,56 @@ namespace Mirenzu.Views
             _playbackBar.Attach(workspace.Playback);
             _playbackBar.SetDefaultWindowHours(workspace.Settings.PlaybackDefaultWindowHours);
             _playbackBar.BookmarkRequested += (s, e) => _grid.SelectedTile?.CreateBookmarkInteractive();
+            _watermarkToggle.IsChecked = workspace.Settings.PlaybackWatermark;
+            ApplyWatermark();
+        }
+
+        /// <summary>The name shown in the watermark: site login user(s), or the Windows account.</summary>
+        public static string ActiveUserName(Workspace workspace)
+        {
+            var names = workspace.Profiles
+                .Where(p => !string.IsNullOrWhiteSpace(p.Username))
+                .Select(p => p.Username.Trim())
+                .Distinct(System.StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return names.Count > 0
+                ? string.Join("  ·  ", names)
+                : System.Environment.UserDomainName + "\\" + System.Environment.UserName;
+        }
+
+        private void ApplyWatermark()
+        {
+            bool on = _workspace.Settings.PlaybackWatermark;
+            _grid.SetWatermark(
+                on ? ActiveUserName(_workspace) : null,
+                on ? System.Environment.MachineName + "  ·  " + System.DateTime.Now.ToString("g") : null);
+        }
+
+        private void WatermarkToggled(object sender, RoutedEventArgs e)
+        {
+            if (_workspace == null)
+                return; // fired during InitializeComponent
+            _workspace.Settings.PlaybackWatermark = _watermarkToggle.IsChecked == true;
+            _workspace.SaveSettings();
+            ApplyWatermark();
+        }
+
+        private void ExportClicked(object sender, RoutedEventArgs e)
+        {
+            var cameras = new System.Collections.Generic.List<VideoOS.Platform.Item>();
+            foreach (var item in _grid.AssignedCameras())
+                if (!cameras.Any(c => c.FQID.ObjectId == item.FQID.ObjectId))
+                    cameras.Add(item);
+            if (cameras.Count == 0)
+            {
+                MessageBox.Show(Window.GetWindow(this), "Put at least one camera on the playback wall first.", "Export");
+                return;
+            }
+            var cursor = _workspace.Playback.LastTimeUtc ?? System.DateTime.UtcNow;
+            var dialog = new Mirenzu.Windows.ExportWindow(_workspace, cameras, _grid.SelectedTile?.Camera,
+                cursor.AddMinutes(-5), cursor.AddMinutes(5))
+            { Owner = Window.GetWindow(this) };
+            dialog.ShowDialog();
         }
 
         public void LoadLayout(ViewLayout layout)
@@ -43,6 +94,7 @@ namespace Mirenzu.Views
             _workspace.Playback.EnsurePlaybackMode();
             _playbackBar.ResetWindow();
             SyncSequenceCamera();
+            ApplyWatermark(); // refresh the date line and cover tiles added while hidden
         }
 
         /// <summary>Mirror the Live grid's cameras into this grid (used when arriving with an empty playback wall).</summary>

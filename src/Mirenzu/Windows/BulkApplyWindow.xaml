@@ -1,42 +1,148 @@
 <Window x:Class="Mirenzu.Windows.BulkApplyWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="420" SizeToContent="Height" WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="ToolWindow"
-        Background="{StaticResource PanelBrush}" Title="Bulk recording settings">
-    <StackPanel Margin="16">
-        <TextBlock x:Name="_header" FontWeight="SemiBold" FontSize="14"/>
-        <TextBlock Text="Only the fields you change are applied; blank / 'leave unchanged' fields are skipped."
-                   Style="{StaticResource DimText}" FontSize="11.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="190"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-            <TextBlock Text="Recording" VerticalAlignment="Center" Margin="0,0,0,8"/>
-            <ComboBox x:Name="_recCombo" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
-                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
-                <ComboBoxItem Content="Enable"/>
-                <ComboBoxItem Content="Disable"/>
-            </ComboBox>
-            <TextBlock Text="Recording framerate (FPS)" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
-            <TextBox x:Name="_fpsBox" Grid.Row="1" Grid.Column="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,8"/>
-            <TextBlock Text="Keyframes only" Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,8"/>
-            <ComboBox x:Name="_keyCombo" Grid.Row="2" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
-                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
-                <ComboBoxItem Content="On"/>
-                <ComboBoxItem Content="Off"/>
-            </ComboBox>
-            <TextBlock Text="Pre-buffer seconds (0 = off)" Grid.Row="3" VerticalAlignment="Center"/>
-            <TextBox x:Name="_prebufferBox" Grid.Row="3" Grid.Column="1" Width="100" HorizontalAlignment="Left"/>
-        </Grid>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Apply to all" Width="110" Style="{StaticResource AccentButton}" Click="ApplyClicked" IsDefault="True"/>
-            <Button Content="Cancel" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+        Width="560" Height="700" WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize" ShowInTaskbar="False" WindowStyle="ToolWindow"
+        Background="{StaticResource PanelBrush}" Title="Bulk device settings">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="_header" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock Text="Everything the single-camera editor can change, pushed to every camera of this model. Only the fields you change are applied; 'leave unchanged' / blank fields and unticked usage rows are skipped."
+                       Style="{StaticResource DimText}" FontSize="11.5" Margin="0,4,0,10" TextWrapping="Wrap"/>
         </StackPanel>
-    </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="_loadStatus" Style="{StaticResource DimText}" FontSize="11.5"
+                       Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                <Button Content="Apply to all" Width="110" Style="{StaticResource AccentButton}" Click="ApplyClicked" IsDefault="True"/>
+                <Button Content="Cancel" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+            </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+                <!-- general + recording (typed camera settings) -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="General &amp; recording" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="200"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Camera enabled" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <ComboBox x:Name="_enabledCombo" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
+                                <ComboBoxItem Content="Enable"/>
+                                <ComboBoxItem Content="Disable"/>
+                            </ComboBox>
+                            <TextBlock Text="Recording" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <ComboBox x:Name="_recCombo" Grid.Row="1" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
+                                <ComboBoxItem Content="Enable"/>
+                                <ComboBoxItem Content="Disable"/>
+                            </ComboBox>
+                            <TextBlock Text="Recording framerate (FPS)" Grid.Row="2" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBox x:Name="_fpsBox" Grid.Row="2" Grid.Column="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                            <TextBlock Text="Keyframes only" Grid.Row="3" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <ComboBox x:Name="_keyCombo" Grid.Row="3" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
+                                <ComboBoxItem Content="On"/>
+                                <ComboBoxItem Content="Off"/>
+                            </ComboBox>
+                            <TextBlock Text="Pre-buffer seconds (0 = off)" Grid.Row="4" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBox x:Name="_prebufferBox" Grid.Row="4" Grid.Column="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                            <TextBlock Text="Manual recording timeout" Grid.Row="5" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <ComboBox x:Name="_manualCombo" Grid.Row="5" Grid.Column="1" Width="160" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
+                                <ComboBoxItem Content="Enable"/>
+                                <ComboBoxItem Content="Disable"/>
+                            </ComboBox>
+                            <TextBlock Text="Manual timeout minutes" Grid.Row="6" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            <TextBox x:Name="_manualMinutesBox" Grid.Row="6" Grid.Column="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                            <TextBlock Text="Edge storage" Grid.Row="7" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="_edgeCombo" Grid.Row="7" Grid.Column="1" Width="160" HorizontalAlignment="Left">
+                                <ComboBoxItem Content="Leave unchanged" IsSelected="True"/>
+                                <ComboBoxItem Content="Enable"/>
+                                <ComboBoxItem Content="Disable"/>
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- driver stream settings from the reference camera -->
+                <Border x:Name="_streamsCard" Style="{StaticResource Card}" Margin="0,0,0,10" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Stream settings (device driver)" FontSize="13.5" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="_streamsHint" Style="{StaticResource DimText}" FontSize="11"
+                                   Margin="0,2,0,10" TextWrapping="Wrap"/>
+                        <ItemsControl x:Name="_bulkStreamGroups">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12.5"
+                                                   Foreground="{StaticResource AccentBrush}" Margin="0,0,0,4"/>
+                                        <ItemsControl ItemsSource="{Binding Rows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,2">
+                                                        <TextBlock Text="{Binding DisplayKey}" Width="200"
+                                                                   Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                        <TextBox Text="{Binding Value, Mode=TwoWay}" FontSize="12"
+                                                                 MaxWidth="240" HorizontalAlignment="Left" MinWidth="130"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- stream usage rows from the reference camera -->
+                <Border x:Name="_usageCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Stream usage" FontSize="13.5" FontWeight="SemiBold"/>
+                        <TextBlock Text="Tick 'Apply this row' to push a row's stream assignment to every camera (rows are matched by position)."
+                                   Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                        <ItemsControl x:Name="_bulkUsageList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="0,6">
+                                        <StackPanel>
+                                            <CheckBox Content="Apply this row" IsChecked="{Binding Apply, Mode=TwoWay}"
+                                                      FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                            <DockPanel>
+                                                <TextBlock Text="Stream" Width="90" Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                <ComboBox ItemsSource="{Binding Row.StreamNames}" SelectedItem="{Binding Row.StreamName, Mode=TwoWay}"
+                                                          Width="220" HorizontalAlignment="Left"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,6,0,0">
+                                                <TextBlock Text="Live mode" Width="90" Style="{StaticResource DimText}" FontSize="12" VerticalAlignment="Center"/>
+                                                <ComboBox ItemsSource="{Binding Row.LiveModes}" SelectedItem="{Binding Row.LiveMode, Mode=TwoWay}"
+                                                          Width="220" HorizontalAlignment="Left"/>
+                                            </DockPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="90,8,0,0">
+                                                <CheckBox Content="Default live" IsChecked="{Binding Row.LiveDefault, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                <CheckBox Content="Record" IsChecked="{Binding Row.Record, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                <CheckBox Content="Default playback" IsChecked="{Binding Row.DefaultPlayback, Mode=TwoWay}" Margin="0,0,16,0"/>
+                                                <CheckBox Content="Use edge" IsChecked="{Binding Row.UseEdge, Mode=TwoWay}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

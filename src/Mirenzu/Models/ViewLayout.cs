@@ -62,6 +62,8 @@ namespace Mirenzu.Models
         public string BrandTitle { get; set; }
         public string BrandLogoPath { get; set; }
         public string HardwareDecoding { get; set; } = "Auto";
+        public bool PlaybackWatermark { get; set; } = false;
+        public string ExportFolder { get; set; }
         // window placement (restored across launches; groundwork for multi-monitor workspaces)
         public double WindowLeft { get; set; }
         public double WindowTop { get; set; }

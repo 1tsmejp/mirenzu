@@ -41,6 +41,20 @@
             </Grid.Clip>
             <Grid x:Name="_viewerHost"/>
 
+            <!-- user watermark (forensic overlay: who is reviewing this video) -->
+            <Grid x:Name="_watermark" Visibility="Collapsed" IsHitTestVisible="False">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5">
+                    <StackPanel.RenderTransform>
+                        <RotateTransform Angle="-18"/>
+                    </StackPanel.RenderTransform>
+                    <TextBlock x:Name="_watermarkUser" FontSize="24" FontWeight="Bold"
+                               Foreground="#48FFFFFF" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="_watermarkDetail" FontSize="11.5"
+                               Foreground="#3CFFFFFF" TextAlignment="Center" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Grid>
+
             <!-- header overlay -->
             <Border x:Name="_header" VerticalAlignment="Top" Visibility="Collapsed" Padding="10,7">
                 <Border.Background>

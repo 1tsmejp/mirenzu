@@ -131,17 +131,37 @@
                     <ItemsControl x:Name="_storageList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,3">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Retention}" FontSize="12"
-                                               Foreground="{StaticResource AccentBrush}" Margin="10,0,0,0"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12"
-                                               Style="{StaticResource DimText}" Margin="10,0,0,0"/>
-                                    <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Recorder, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
-                                        <Run Text="  "/><Run Text="{Binding Name, Mode=OneWay}"/>
-                                        <Run Text="{Binding Extra, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
-                                    </TextBlock>
-                                </DockPanel>
+                                <StackPanel Margin="0,3,0,5">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Retention}" FontSize="12"
+                                                   Foreground="{StaticResource AccentBrush}" Margin="10,0,0,0"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" FontSize="12"
+                                                   Style="{StaticResource DimText}" Margin="10,0,0,0"/>
+                                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis">
+                                            <Run Text="{Binding Recorder, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
+                                            <Run Text="  "/><Run Text="{Binding Name, Mode=OneWay}"/>
+                                            <Run Text="{Binding Extra, Mode=OneWay}" Foreground="{StaticResource TextDimBrush}"/>
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <StackPanel Visibility="{Binding UsageVisibility}" Margin="0,4,0,0">
+                                        <ProgressBar Height="5" Minimum="0" Maximum="100"
+                                                     Value="{Binding UsagePercent, Mode=OneWay}"
+                                                     Foreground="{Binding UsageBrush}"
+                                                     Background="#26808080" BorderThickness="0">
+                                            <ProgressBar.Template>
+                                                <ControlTemplate TargetType="ProgressBar">
+                                                    <Grid>
+                                                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2.5"/>
+                                                        <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
+                                                                HorizontalAlignment="Left" CornerRadius="2.5"/>
+                                                    </Grid>
+                                                </ControlTemplate>
+                                            </ProgressBar.Template>
+                                        </ProgressBar>
+                                        <TextBlock Text="{Binding UsageText}" Style="{StaticResource DimText}"
+                                                   FontSize="10.5" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

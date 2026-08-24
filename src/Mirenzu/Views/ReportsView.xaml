@@ -13,6 +13,10 @@
                         <ComboBox x:Name="_reportCombo" Width="240">
                             <ComboBoxItem Content="Camera report (full)" IsSelected="True" Tag="cameras"/>
                             <ComboBoxItem Content="Storage usage by recorder" Tag="storage"/>
+                            <ComboBoxItem Content="Camera streams" Tag="streams"/>
+                            <ComboBoxItem Content="Roles &amp; members" Tag="roles"/>
+                            <ComboBoxItem Content="Basic users" Tag="users"/>
+                            <ComboBoxItem Content="Client profiles (adaptive streaming)" Tag="profiles"/>
                         </ComboBox>
                         <Button x:Name="_runButton" Content="Run report" Style="{StaticResource AccentButton}"
                                 Padding="12,4" Margin="14,0,0,0" Click="RunClicked"/>
@@ -26,6 +30,21 @@
                                 Visibility="Collapsed" Click="InstallClicked"/>
                     </StackPanel>
                 </DockPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="Admin tools" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button Content="Export VMS config..." Padding="10,3" Click="ExportConfigClicked"
+                            ToolTip="Exports hardware, roles, view groups, rules, client profiles, basic users and the camera report to a folder"/>
+                    <Button Content="New basic user..." Padding="10,3" Margin="8,0,0,0" Click="NewUserClicked"/>
+                    <Button Content="Add role member..." Padding="10,3" Margin="8,0,0,0" Click="AddRoleMemberClicked"/>
+                    <Button Content="Remove role member..." Padding="10,3" Margin="8,0,0,0" Click="RemoveRoleMemberClicked"/>
+                    <TextBlock Text="Adaptive streaming" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="16,0,6,0"/>
+                    <ComboBox x:Name="_adaptiveCombo" Width="90">
+                        <ComboBoxItem Content="Enable" IsSelected="True"/>
+                        <ComboBoxItem Content="Disable"/>
+                    </ComboBox>
+                    <Button Content="Apply to client profiles" Padding="10,3" Margin="6,0,0,0" Click="AdaptiveApplyClicked"
+                            ToolTip="Sets every Adaptive* attribute on every Smart Client profile (run the client-profiles report first to audit)"/>
+                </StackPanel>
                 <TextBlock x:Name="_status" Style="{StaticResource DimText}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>

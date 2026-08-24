@@ -130,6 +130,30 @@ namespace Mirenzu.Controls
             _dot.Fill = HealthBrushes.For(level);
         }
 
+        private string _watermarkUserText;
+        private string _watermarkDetailText;
+
+        /// <summary>Shows or hides the reviewing-user watermark overlay (null user hides it;
+        /// empty tiles never show it).</summary>
+        public void SetWatermark(string user, string detail)
+        {
+            _watermarkUserText = string.IsNullOrWhiteSpace(user) ? null : user;
+            _watermarkDetailText = detail;
+            ApplyWatermark();
+        }
+
+        private void ApplyWatermark()
+        {
+            if (_watermarkUserText == null || Camera == null)
+            {
+                _watermark.Visibility = Visibility.Collapsed;
+                return;
+            }
+            _watermarkUser.Text = _watermarkUserText;
+            _watermarkDetail.Text = _watermarkDetailText ?? "";
+            _watermark.Visibility = Visibility.Visible;
+        }
+
         #region Assignment
 
         public void SetCameras(IEnumerable<Item> cameras, IEnumerable<CameraRef> pending = null)
@@ -209,6 +233,7 @@ namespace Mirenzu.Controls
             {
                 DisconnectViewer();
                 _header.Visibility = Visibility.Collapsed;
+                ApplyWatermark(); // hides it - no camera on this tile
                 if (_pendingRefs.Count > 0)
                 {
                     _emptyButton.Visibility = Visibility.Collapsed;
@@ -300,6 +325,7 @@ namespace Mirenzu.Controls
 
         private void UpdateOverlays()
         {
+            ApplyWatermark();
             var item = Camera;
             if (item == null)
             {

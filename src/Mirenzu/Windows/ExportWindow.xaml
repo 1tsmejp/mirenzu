@@ -1,0 +1,85 @@
+<Window x:Class="Mirenzu.Windows.ExportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="470" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStyle="ToolWindow"
+        Background="{StaticResource PanelBrush}" Title="Export video">
+    <StackPanel Margin="16">
+        <TextBlock Text="Export recorded video" FontWeight="SemiBold" FontSize="14"/>
+        <TextBlock Text="One file per camera. MKV keeps the original quality; AVI re-encodes but plays anywhere and can burn in the timestamp and user watermark."
+                   Style="{StaticResource DimText}" FontSize="11.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
+
+        <TextBlock Text="CAMERAS" Style="{StaticResource DimText}" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="4"
+                MaxHeight="140" Padding="8,6" Margin="0,0,0,10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="_cameraList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Content="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}" Margin="0,2"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="130"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="From (local time)" VerticalAlignment="Center" Margin="0,0,0,8"/>
+            <TextBox x:Name="_fromBox" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
+                     ToolTip="yyyy-MM-dd HH:mm:ss"/>
+            <TextBlock Text="To (local time)" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
+            <TextBox x:Name="_toBox" Grid.Row="1" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
+                     ToolTip="yyyy-MM-dd HH:mm:ss"/>
+            <TextBlock Text="Format" Grid.Row="2" VerticalAlignment="Center"/>
+            <ComboBox x:Name="_formatCombo" Grid.Row="2" Grid.Column="1" Width="240" HorizontalAlignment="Left"
+                      SelectionChanged="FormatChanged">
+                <ComboBoxItem Content="MKV - original quality (recommended)" IsSelected="True"/>
+                <ComboBoxItem Content="AVI - re-encoded, most compatible"/>
+            </ComboBox>
+        </Grid>
+
+        <StackPanel x:Name="_aviOptions" Visibility="Collapsed" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <TextBlock Text="Resolution" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                <ComboBox x:Name="_resolutionCombo" Grid.Column="1" Width="150" HorizontalAlignment="Left" Margin="0,0,0,8">
+                    <ComboBoxItem Content="1920 × 1080" IsSelected="True" Tag="1920,1080"/>
+                    <ComboBoxItem Content="1280 × 720" Tag="1280,720"/>
+                    <ComboBoxItem Content="640 × 480" Tag="640,480"/>
+                </ComboBox>
+                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                    <CheckBox x:Name="_timestampCheck" Content="Burn in timestamp" IsChecked="True" Margin="0,0,16,0"/>
+                    <CheckBox x:Name="_watermarkCheck" Content="Burn in user watermark"/>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+
+        <TextBlock Text="DESTINATION" Style="{StaticResource DimText}" FontSize="10.5" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <DockPanel Margin="0,0,0,4">
+            <Button DockPanel.Dock="Right" Content="Browse..." Padding="10,3" Margin="8,0,0,0" Click="BrowseClicked"/>
+            <TextBox x:Name="_folderBox"/>
+        </DockPanel>
+
+        <TextBlock x:Name="_errorText" Foreground="{StaticResource RedBrush}" FontSize="12"
+                   TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Start export" Width="120" Style="{StaticResource AccentButton}"
+                    Click="StartClicked" IsDefault="True"/>
+            <Button Content="Cancel" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
