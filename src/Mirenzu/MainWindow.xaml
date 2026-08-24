@@ -208,7 +208,19 @@
                                 </Expander.Header>
                                 <StackPanel>
                                     <ListBox x:Name="_viewsList" DisplayMemberPath="Name" Margin="8,0"
-                                             MouseLeftButtonUp="ViewClicked">
+                                             MouseLeftButtonUp="ViewClicked"
+                                             PreviewMouseRightButtonDown="ViewsListRightClick"
+                                             ContextMenuOpening="ViewsMenuOpening">
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem x:Name="_viewMenuRename" Header="Rename view..." Click="ViewRenameClicked"/>
+                                                <MenuItem x:Name="_viewMenuMove" Header="Move to group..." Click="ViewMoveGroupClicked"
+                                                          ToolTip="Type a new name to create a group; leave blank to ungroup"/>
+                                                <Separator/>
+                                                <MenuItem x:Name="_viewMenuDelete" Header="Delete view" Click="ViewDeleteClicked"/>
+                                                <MenuItem x:Name="_viewMenuDeleteGroup" Header="Delete group" Click="ViewDeleteGroupClicked"/>
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
                                         <ListBox.GroupStyle>
                                             <GroupStyle>
                                                 <GroupStyle.HeaderTemplate>

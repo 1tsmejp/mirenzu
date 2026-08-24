@@ -516,6 +516,70 @@ namespace Mirenzu
             }
         }
 
+        #region My Views context menu
+
+        private void ViewsListRightClick(object sender, MouseButtonEventArgs e)
+        {
+            // right-click selects the row under the cursor so the menu targets it
+            if (System.Windows.Controls.ItemsControl.ContainerFromElement(_viewsList, e.OriginalSource as DependencyObject)
+                is System.Windows.Controls.ListBoxItem item)
+                item.IsSelected = true;
+        }
+
+        private void ViewsMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+        {
+            if (!(_viewsList.SelectedItem is ViewLayout layout))
+            {
+                e.Handled = true; // no row under the cursor - nothing to act on
+                return;
+            }
+            bool grouped = !string.IsNullOrEmpty(layout.Group);
+            _viewMenuDeleteGroup.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
+            _viewMenuDeleteGroup.Header = grouped ? $"Delete group '{layout.Group}'" : "Delete group";
+        }
+
+        private void ViewRenameClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_viewsList.SelectedItem is ViewLayout layout))
+                return;
+            var dialog = new Mirenzu.Windows.TextPromptWindow("Rename view",
+                "New name:", layout.Name) { Owner = this };
+            if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.Value))
+                _workspace.RenameLayout(layout, dialog.Value);
+        }
+
+        private void ViewMoveGroupClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_viewsList.SelectedItem is ViewLayout layout))
+                return;
+            var dialog = new Mirenzu.Windows.TextPromptWindow("Move to group",
+                "Group name (new name creates the group, blank ungroups):", layout.Group ?? "") { Owner = this };
+            if (dialog.ShowDialog() == true)
+                _workspace.MoveLayoutToGroup(layout, dialog.Value);
+        }
+
+        private void ViewDeleteClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_viewsList.SelectedItem is ViewLayout layout))
+                return;
+            if (MessageBox.Show(this, $"Delete view '{layout.DisplayPath}'?", "Delete view",
+                    MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                _workspace.DeleteLayout(layout);
+        }
+
+        private void ViewDeleteGroupClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_viewsList.SelectedItem is ViewLayout layout) || string.IsNullOrEmpty(layout.Group))
+                return;
+            int count = _workspace.ViewLayouts.Count(v =>
+                string.Equals(v.Group, layout.Group, StringComparison.OrdinalIgnoreCase));
+            if (MessageBox.Show(this, $"Delete group '{layout.Group}' and its {count} view(s)?",
+                    "Delete group", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                _workspace.DeleteLayoutGroup(layout.Group);
+        }
+
+        #endregion
+
         private void FavoriteClicked(object sender, MouseButtonEventArgs e)
         {
             if (!(_favoritesList.SelectedItem is CameraRef reference))

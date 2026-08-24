@@ -247,6 +247,36 @@ namespace Mirenzu.Services
             _layoutStore.Save(ViewLayouts.ToList());
         }
 
+        /// <summary>Moves a view into a group (empty/null = ungrouped); a new group name
+        /// simply creates that group. Remove+re-add so the grouped sidebar view regroups.</summary>
+        public void MoveLayoutToGroup(ViewLayout layout, string group)
+        {
+            ViewLayouts.Remove(layout);
+            layout.Group = string.IsNullOrWhiteSpace(group) ? null : group.Trim();
+            SaveLayout(layout);
+        }
+
+        public void RenameLayout(ViewLayout layout, string newName)
+        {
+            if (string.IsNullOrWhiteSpace(newName))
+                return;
+            ViewLayouts.Remove(layout);
+            layout.Name = newName.Trim();
+            SaveLayout(layout);
+        }
+
+        /// <summary>Deletes every view in a group; returns how many were removed.</summary>
+        public int DeleteLayoutGroup(string group)
+        {
+            var doomed = ViewLayouts.Where(v =>
+                string.Equals(v.Group, group, StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var layout in doomed)
+                ViewLayouts.Remove(layout);
+            if (doomed.Count > 0)
+                _layoutStore.Save(ViewLayouts.ToList());
+            return doomed.Count;
+        }
+
         /// <summary>Resolves a saved camera reference; null when its site isn't connected.</summary>
         public Item ResolveCamera(CameraRef reference)
         {
