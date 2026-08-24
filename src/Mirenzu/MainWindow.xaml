@@ -180,6 +180,13 @@
                                 <TreeView x:Name="_xpViewsTree" Margin="8,0,8,4"
                                           MouseDoubleClick="XpViewsDoubleClick"
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <TreeView.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Save to My Views"
+                                                      ToolTip="Copies the selected view (or every view in the selected group) into My Views - available on wall windows and without the server"
+                                                      Click="XpViewSaveLocalClicked"/>
+                                        </ContextMenu>
+                                    </TreeView.ContextMenu>
                                     <TreeView.Resources>
                                         <HierarchicalDataTemplate DataType="{x:Type vm:XpViewGroupViewModel}" ItemsSource="{Binding Items}">
                                             <StackPanel Orientation="Horizontal">

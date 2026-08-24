@@ -20,6 +20,8 @@ namespace Mirenzu.Windows
         private bool _fullscreen;
         private WindowState _priorState;
         private string _currentViewName;
+        private string _currentXpViewPath;
+        private string _pendingXpViewPath;
         private bool _suppressCombo;
 
         public event EventHandler WallClosed;
@@ -31,7 +33,15 @@ namespace Mirenzu.Windows
             _grid.Initialize(workspace, null); // live wall
             _grid.SetGrid(2, 2);
             _viewCombo.ItemsSource = workspace.ViewLayouts;
-            Closed += (s, e) => { _grid.SetActive(false); WallClosed?.Invoke(this, EventArgs.Empty); };
+            RefreshXpViewCombo();
+            // XProtect views load asynchronously after the sites connect - refill then
+            _workspace.XpViewTree.CollectionChanged += XpTreeChanged;
+            Closed += (s, e) =>
+            {
+                _workspace.XpViewTree.CollectionChanged -= XpTreeChanged;
+                _grid.SetActive(false);
+                WallClosed?.Invoke(this, EventArgs.Empty);
+            };
             SourceInitialized += (s, e) => DarkTitleBar();
         }
 
@@ -45,7 +55,8 @@ namespace Mirenzu.Windows
                 Width = bounds.Width,
                 Height = bounds.Height,
                 Fullscreen = _fullscreen,
-                ViewName = _currentViewName
+                ViewName = _currentViewName,
+                XpViewPath = _currentXpViewPath
             };
         }
 
@@ -65,9 +76,84 @@ namespace Mirenzu.Windows
                 if (layout != null)
                     LoadLayout(layout);
             }
+            else if (!string.IsNullOrEmpty(state.XpViewPath))
+            {
+                _pendingXpViewPath = state.XpViewPath; // applied once the XP tree loads
+                TryApplyPendingXpView();
+            }
             if (state.Fullscreen)
                 Loaded += (s, e) => EnterFullscreen();
         }
+
+        #region XProtect views on this wall
+
+        private void XpTreeChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                RefreshXpViewCombo();
+                TryApplyPendingXpView();
+            }));
+        }
+
+        private void RefreshXpViewCombo()
+        {
+            var selected = (_xpViewCombo.SelectedItem as XpComboEntry)?.Path;
+            var entries = _workspace.FlattenXpViews()
+                .Select(v => new XpComboEntry { Path = v.Path, View = v.View }).ToList();
+            _suppressCombo = true;
+            _xpViewCombo.ItemsSource = entries;
+            _xpViewCombo.DisplayMemberPath = nameof(XpComboEntry.Path);
+            if (selected != null)
+                _xpViewCombo.SelectedItem = entries.FirstOrDefault(x => x.Path == selected);
+            _suppressCombo = false;
+        }
+
+        private void TryApplyPendingXpView()
+        {
+            if (_pendingXpViewPath == null)
+                return;
+            var entry = (_xpViewCombo.ItemsSource as System.Collections.Generic.IEnumerable<XpComboEntry>)?
+                .FirstOrDefault(x => x.Path == _pendingXpViewPath);
+            if (entry == null)
+                return;
+            _pendingXpViewPath = null;
+            _suppressCombo = true;
+            _xpViewCombo.SelectedItem = entry;
+            _suppressCombo = false;
+            ApplyXpView(entry);
+        }
+
+        private class XpComboEntry
+        {
+            public string Path { get; set; }
+            public Mirenzu.ViewModels.XpViewViewModel View { get; set; }
+        }
+
+        private void XpViewSelected(object sender, SelectionChangedEventArgs e)
+        {
+            if (_suppressCombo || !(_xpViewCombo.SelectedItem is XpComboEntry entry))
+                return;
+            ApplyXpView(entry);
+        }
+
+        private void ApplyXpView(XpComboEntry entry)
+        {
+            var cameras = _workspace.ResolveXpViewCameras(entry.View);
+            if (cameras.Count == 0)
+            {
+                App.Log($"Wall: XProtect view '{entry.Path}' resolved no accessible cameras");
+                return;
+            }
+            _grid.FillWithCameras(cameras);
+            _currentXpViewPath = entry.Path;
+            _currentViewName = null;
+            _suppressCombo = true;
+            _viewCombo.SelectedItem = null;
+            _suppressCombo = false;
+        }
+
+        #endregion
 
         /// <summary>Places the window on a specific monitor's working area.</summary>
         public void MoveToScreen(System.Windows.Forms.Screen screen)
@@ -84,8 +170,10 @@ namespace Mirenzu.Windows
         {
             _grid.ApplyLayout(layout);
             _currentViewName = layout.Name;
+            _currentXpViewPath = null;
             _suppressCombo = true;
             _viewCombo.SelectedItem = layout;
+            _xpViewCombo.SelectedItem = null;
             _suppressCombo = false;
         }
 
@@ -101,6 +189,7 @@ namespace Mirenzu.Windows
             int n = int.Parse((string)((ToggleButton)sender).Tag);
             _grid.SetGrid(n, n);
             _currentViewName = null;
+            _currentXpViewPath = null;
             _g2.IsChecked = n == 2;
             _g3.IsChecked = n == 3;
             _g4.IsChecked = n == 4;

@@ -83,5 +83,8 @@ namespace Mirenzu.Models
         public double Height { get; set; }
         public bool Fullscreen { get; set; }
         public string ViewName { get; set; }
+        /// <summary>Group-path of an XProtect view shown on this wall (reapplied once the
+        /// server-side views load after connect); null when a local view or preset is shown.</summary>
+        public string XpViewPath { get; set; }
     }
 }

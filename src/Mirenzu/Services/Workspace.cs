@@ -537,6 +537,71 @@ namespace Mirenzu.Services
             return count;
         }
 
+        /// <summary>All XProtect views flattened with their group path ("Group / Sub / View"),
+        /// for flat pickers like the wall-window combo.</summary>
+        public List<(string Path, ViewModels.XpViewViewModel View)> FlattenXpViews()
+        {
+            var result = new List<(string, ViewModels.XpViewViewModel)>();
+            FlattenXpViews(XpViewTree, "", result);
+            return result;
+        }
+
+        private static void FlattenXpViews(System.Collections.IEnumerable nodes, string prefix,
+            List<(string, ViewModels.XpViewViewModel)> result)
+        {
+            foreach (var node in nodes)
+            {
+                if (node is ViewModels.XpViewViewModel view)
+                    result.Add((prefix + view.Name, view));
+                else if (node is ViewModels.XpViewGroupViewModel group)
+                    FlattenXpViews(group.Items, prefix + group.Name + " / ", result);
+            }
+        }
+
+        /// <summary>
+        /// Imports an XProtect view as a local MIRENZU view (persisted per Windows
+        /// account in layouts.json), so it works offline from the server-side view
+        /// store - on wall windows, in the palette, and across launches. A local
+        /// view with the same name is replaced.
+        /// </summary>
+        public ViewLayout ImportXpView(ViewModels.XpViewViewModel view)
+        {
+            var cameras = ResolveXpViewCameras(view);
+            if (cameras.Count == 0)
+                return null;
+            int cols = (int)Math.Ceiling(Math.Sqrt(cameras.Count));
+            int rows = (int)Math.Ceiling(cameras.Count / (double)cols);
+            var layout = new ViewLayout { Name = view.Name, Rows = rows, Cols = cols };
+            for (int i = 0; i < cameras.Count; i++)
+            {
+                layout.Panes.Add(new PaneDef
+                {
+                    Row = i / cols,
+                    Col = i % cols,
+                    Cameras = new List<CameraRef>
+                    {
+                        new CameraRef { Id = cameras[i].FQID.ObjectId, Name = cameras[i].Name }
+                    }
+                });
+            }
+            SaveLayout(layout);
+            return layout;
+        }
+
+        /// <summary>Imports every view under an XProtect view group; returns how many succeeded.</summary>
+        public int ImportXpGroup(ViewModels.XpViewGroupViewModel group)
+        {
+            int imported = 0;
+            foreach (var node in group.Items)
+            {
+                if (node is ViewModels.XpViewViewModel view)
+                    imported += ImportXpView(view) != null ? 1 : 0;
+                else if (node is ViewModels.XpViewGroupViewModel sub)
+                    imported += ImportXpGroup(sub);
+            }
+            return imported;
+        }
+
         /// <summary>
         /// Resolves an XProtect view's positions to camera Items: per position, the
         /// first candidate GUID that resolves as an accessible camera wins.

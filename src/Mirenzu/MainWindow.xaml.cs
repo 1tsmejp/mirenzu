@@ -443,6 +443,32 @@ namespace Mirenzu
             }
         }
 
+        /// <summary>Lightweight feedback via the Task Center chip (no toast infrastructure).</summary>
+        private void ShowToast(string message)
+        {
+            _workspace.TaskCenter.Start("My Views", message).Complete(message);
+        }
+
+        /// <summary>Copies the selected XProtect view (or group) into local My Views,
+        /// so it persists per Windows account and loads on wall windows.</summary>
+        private void XpViewSaveLocalClicked(object sender, RoutedEventArgs e)
+        {
+            if (_xpViewsTree.SelectedItem is ViewModels.XpViewViewModel view)
+            {
+                var layout = _workspace.ImportXpView(view);
+                ShowToast(layout != null
+                    ? $"Saved '{layout.Name}' to My Views"
+                    : $"'{view.Name}': no accessible cameras resolved");
+            }
+            else if (_xpViewsTree.SelectedItem is ViewModels.XpViewGroupViewModel group)
+            {
+                int imported = _workspace.ImportXpGroup(group);
+                ShowToast(imported > 0
+                    ? $"Saved {imported} view(s) from '{group.Name}' to My Views"
+                    : $"'{group.Name}': no views could be imported");
+            }
+        }
+
         private void XpViewsDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (_xpViewsTree.SelectedItem is ViewModels.XpViewViewModel view)
