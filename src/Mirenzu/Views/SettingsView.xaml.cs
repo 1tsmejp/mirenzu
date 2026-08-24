@@ -56,7 +56,7 @@ namespace Mirenzu.Views
             _startupView.Items.Clear();
             _startupView.Items.Add("(none)");
             foreach (var layout in _workspace.ViewLayouts)
-                _startupView.Items.Add(layout.Name);
+                _startupView.Items.Add(layout.DisplayPath);
             _startupView.SelectedItem = !string.IsNullOrEmpty(previous) && _startupView.Items.Contains(previous)
                 ? previous : "(none)";
         }

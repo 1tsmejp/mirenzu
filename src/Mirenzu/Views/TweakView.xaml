@@ -28,18 +28,36 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="14,12,10,6">
                     <Button DockPanel.Dock="Right" Content="&#xE72C;" Style="{StaticResource IconGhostButton}"
-                            ToolTip="Reload recorders and cameras" Click="RefreshClicked"/>
-                    <TextBlock Text="Recorders" FontSize="15" FontWeight="SemiBold"/>
+                            ToolTip="Reload recorders, cameras and camera groups" Click="RefreshClicked"/>
+                    <TextBlock Text="Devices" FontSize="15" FontWeight="SemiBold"/>
                 </DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="14,0,10,6">
+                    <TextBlock Text="View by" Style="{StaticResource DimText}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="_viewByCombo" Width="130" SelectionChanged="ViewByChanged">
+                        <ComboBoxItem Content="Recorders" IsSelected="True"/>
+                        <ComboBoxItem Content="Camera groups"/>
+                    </ComboBox>
+                </StackPanel>
+                <TextBox DockPanel.Dock="Top" x:Name="_filterBox" Margin="14,0,10,6" FontSize="12"
+                         TextChanged="FilterChanged"
+                         ToolTip="Filter cameras by name or hardware name"/>
                 <TextBlock DockPanel.Dock="Top" x:Name="_loadStatus" Style="{StaticResource DimText}"
                            FontSize="11.5" Margin="14,0,10,6" TextWrapping="Wrap"/>
                 <TreeView x:Name="_tree" Margin="6,0,6,8" SelectedItemChanged="TreeSelectionChanged"
                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <TreeView.Resources>
-                        <HierarchicalDataTemplate DataType="{x:Type views:TweakSite}" ItemsSource="{Binding Recorders}">
+                        <HierarchicalDataTemplate DataType="{x:Type views:TweakSite}" ItemsSource="{Binding Items}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE968;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
                                 <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="220"/>
+                            </StackPanel>
+                        </HierarchicalDataTemplate>
+                        <HierarchicalDataTemplate DataType="{x:Type views:TweakGroup}" ItemsSource="{Binding Items}">
+                            <StackPanel Orientation="Horizontal"
+                                        ToolTip="Milestone camera group - select for bulk actions on its cameras">
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource Icon}" FontSize="11" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding Name}" FontSize="12.5"
                                            TextTrimming="CharacterEllipsis" MaxWidth="220"/>
                             </StackPanel>
                         </HierarchicalDataTemplate>

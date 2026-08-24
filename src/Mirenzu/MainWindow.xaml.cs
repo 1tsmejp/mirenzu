@@ -58,7 +58,12 @@ namespace Mirenzu
 
             RestoreWindowPlacement();
 
-            _viewsList.ItemsSource = _workspace.ViewLayouts;
+            // grouped by folder (imported XProtect views keep their server-side group)
+            var viewsView = new System.Windows.Data.ListCollectionView(_workspace.ViewLayouts);
+            viewsView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(ViewLayout.Group)));
+            viewsView.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(ViewLayout.Group), System.ComponentModel.ListSortDirection.Ascending));
+            viewsView.SortDescriptions.Add(new System.ComponentModel.SortDescription(nameof(ViewLayout.Name), System.ComponentModel.ListSortDirection.Ascending));
+            _viewsList.ItemsSource = viewsView;
             _favoritesList.ItemsSource = _workspace.Favorites;
             _workspace.ViewLayouts.CollectionChanged += (s2, e2) => SyncViewsHint();
             SyncViewsHint();
@@ -76,10 +81,14 @@ namespace Mirenzu
             ApplyDiagnosticsOverlay();
             ApplyBranding();
 
+            // role-based tab gating (docs/PERMISSIONS.md phase 1)
+            _workspace.Permissions.Changed += () => Dispatcher.BeginInvoke(new Action(ApplyPermissionGating));
+
             await _workspace.ConnectSavedAsync();
 
             // startup view
-            var startup = _workspace.ViewLayouts.FirstOrDefault(v => v.Name == _workspace.Settings.StartupViewName);
+            var startup = _workspace.ViewLayouts.FirstOrDefault(v =>
+                v.DisplayPath == _workspace.Settings.StartupViewName || v.Name == _workspace.Settings.StartupViewName);
             if (startup != null)
                 _liveView.LoadLayout(startup);
 
@@ -350,6 +359,22 @@ namespace Mirenzu
         }
 
         #endregion
+
+        /// <summary>Access-based enumeration: tabs the role cannot use disappear.
+        /// A tab shows when ANY connected site grants the feature; the server still
+        /// enforces every action regardless of what the UI shows.</summary>
+        private void ApplyPermissionGating()
+        {
+            var permissions = _workspace.Permissions;
+            bool playback = permissions.AnyPlayback;
+            bool configApi = permissions.AnyConfigApi;
+            _navPlayback.Visibility = playback ? Visibility.Visible : Visibility.Collapsed;
+            _navTweak.Visibility = configApi ? Visibility.Visible : Visibility.Collapsed;
+            _navReports.Visibility = configApi ? Visibility.Visible : Visibility.Collapsed;
+            if ((!playback && _navPlayback.IsChecked == true) ||
+                (!configApi && (_navTweak.IsChecked == true || _navReports.IsChecked == true)))
+                SwitchTab(0);
+        }
 
         private void SwitchTab(int index)
         {

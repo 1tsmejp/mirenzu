@@ -50,6 +50,9 @@ one camera tree, one search index, and one video wall.
   settings, live preview, device information (model, serial, MAC, firmware),
   actual per-stream device settings (FPS / codec / resolution / bitrate) and
   **stream usage** (default live / recording / playback streams, add streams)
+- Browse by **recorder or by Milestone camera group** (premade device groups
+  included, nested), with a live name filter; select any group for bulk
+  actions on exactly its cameras
 - **Bulk by model**: group a site's cameras by device model, create matching
   Milestone camera groups, and push *any* single-camera setting — recording,
   driver stream settings, stream usage — to every camera of a model in one action
@@ -66,6 +69,10 @@ one camera tree, one search index, and one video wall.
 ### Everywhere
 - `Ctrl+K` command palette: fuzzy-search every camera, device group, saved view
   and command across all connected sites
+- **Role-aware UI**: the Playback, Tweak and Reports tabs hide themselves for
+  logins whose XProtect role lacks playback/browse or configuration rights —
+  the same permissions Management Client pushes (the server enforces them
+  regardless; see docs/PERMISSIONS.md)
 - Four themes (dark, light, emerald, crimson), custom branding (your logo and
   product name in the title bar), GPU-accelerated decoding (NVIDIA / Intel)
 - PTZ with speed control, position lock, presets, and native in-video mouse PTZ

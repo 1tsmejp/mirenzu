@@ -10,7 +10,7 @@
             <DockPanel>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="View" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="_viewCombo" Width="170" DisplayMemberPath="Name" SelectionChanged="ViewSelected"/>
+                    <ComboBox x:Name="_viewCombo" Width="170" DisplayMemberPath="DisplayPath" SelectionChanged="ViewSelected"/>
                     <TextBlock Text="XProtect" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="12,0,6,0"/>
                     <ComboBox x:Name="_xpViewCombo" Width="190" SelectionChanged="XpViewSelected"
                               ToolTip="Server-side XProtect views (loads after the sites connect)"/>

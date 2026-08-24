@@ -20,6 +20,7 @@ namespace Mirenzu.Services
         public ProfileStore ProfileStore { get; } = new ProfileStore();
         public PlaybackService Playback { get; } = new PlaybackService();
         public MonitoringService Monitoring { get; private set; }
+        public PermissionService Permissions { get; } = new PermissionService();
 
         public List<SiteProfile> Profiles { get; private set; } = new List<SiteProfile>();
         public ObservableCollection<SiteNodeViewModel> Sites { get; } = new ObservableCollection<SiteNodeViewModel>();
@@ -87,9 +88,20 @@ namespace Mirenzu.Services
         private void OnSiteConnected(SiteNodeViewModel node)
         {
             if (node.Status == ViewModels.SiteStatus.Connected)
+            {
                 StartMonitoringTree(node);
+                LoadPermissionsTree(node);
+            }
             RefreshCameraTree();
             SiteConnected?.Invoke(node);
+        }
+
+        private void LoadPermissionsTree(SiteNodeViewModel node)
+        {
+            if (node.Item != null && node.Status != ViewModels.SiteStatus.Failed)
+                Permissions.LoadSite(node.Item);
+            foreach (var child in node.Children)
+                LoadPermissionsTree(child);
         }
 
         /// <summary>
@@ -194,7 +206,9 @@ namespace Mirenzu.Services
 
         public void SaveLayout(ViewLayout layout)
         {
-            var existing = ViewLayouts.FirstOrDefault(v => v.Name.Equals(layout.Name, StringComparison.OrdinalIgnoreCase));
+            // identity is the full path, so "Lobby" can exist in two different groups
+            var existing = ViewLayouts.FirstOrDefault(v =>
+                v.DisplayPath.Equals(layout.DisplayPath, StringComparison.OrdinalIgnoreCase));
             if (existing != null)
                 ViewLayouts.Remove(existing);
             ViewLayouts.Add(layout);
@@ -564,14 +578,21 @@ namespace Mirenzu.Services
         /// store - on wall windows, in the palette, and across launches. A local
         /// view with the same name is replaced.
         /// </summary>
-        public ViewLayout ImportXpView(ViewModels.XpViewViewModel view)
+        public ViewLayout ImportXpView(ViewModels.XpViewViewModel view, string groupPath = null)
         {
             var cameras = ResolveXpViewCameras(view);
             if (cameras.Count == 0)
                 return null;
+            if (groupPath == null)
+            {
+                // derive the group path from the tree ("Group / Sub / View" minus the view name)
+                var flat = FlattenXpViews().FirstOrDefault(v => v.View == view);
+                if (flat.View != null && flat.Path.Length > view.Name.Length)
+                    groupPath = flat.Path.Substring(0, flat.Path.Length - view.Name.Length).TrimEnd(' ', '/');
+            }
             int cols = (int)Math.Ceiling(Math.Sqrt(cameras.Count));
             int rows = (int)Math.Ceiling(cameras.Count / (double)cols);
-            var layout = new ViewLayout { Name = view.Name, Rows = rows, Cols = cols };
+            var layout = new ViewLayout { Name = view.Name, Group = groupPath, Rows = rows, Cols = cols };
             for (int i = 0; i < cameras.Count; i++)
             {
                 layout.Panes.Add(new PaneDef
@@ -588,16 +609,18 @@ namespace Mirenzu.Services
             return layout;
         }
 
-        /// <summary>Imports every view under an XProtect view group; returns how many succeeded.</summary>
-        public int ImportXpGroup(ViewModels.XpViewGroupViewModel group)
+        /// <summary>Imports every view under an XProtect view group, keeping the group
+        /// structure as local view folders; returns how many succeeded.</summary>
+        public int ImportXpGroup(ViewModels.XpViewGroupViewModel group, string parentPath = null)
         {
+            string path = string.IsNullOrEmpty(parentPath) ? group.Name : parentPath + " / " + group.Name;
             int imported = 0;
             foreach (var node in group.Items)
             {
                 if (node is ViewModels.XpViewViewModel view)
-                    imported += ImportXpView(view) != null ? 1 : 0;
+                    imported += ImportXpView(view, path) != null ? 1 : 0;
                 else if (node is ViewModels.XpViewGroupViewModel sub)
-                    imported += ImportXpGroup(sub);
+                    imported += ImportXpGroup(sub, path);
             }
             return imported;
         }

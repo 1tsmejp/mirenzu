@@ -25,6 +25,12 @@ namespace Mirenzu.Models
     public class ViewLayout
     {
         public string Name { get; set; }
+        /// <summary>Optional folder path ("Group / Sub"); imported XProtect views keep
+        /// their server-side group structure here. Empty/null = ungrouped.</summary>
+        public string Group { get; set; }
+        /// <summary>Unique identity + display form: "Group / Name" (or just Name).</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string DisplayPath => string.IsNullOrWhiteSpace(Group) ? Name : Group + " / " + Name;
         public int Rows { get; set; }
         public int Cols { get; set; }
         public List<PaneDef> Panes { get; set; } = new List<PaneDef>();

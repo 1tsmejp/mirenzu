@@ -17,7 +17,37 @@ namespace Mirenzu.Views
     {
         public string Name { get; set; }
         public FQID Fqid { get; set; }
+        /// <summary>Full physical tree (recorder -> cameras); source data, never filtered.</summary>
         public ObservableCollection<TweakRecorder> Recorders { get; } = new ObservableCollection<TweakRecorder>();
+        /// <summary>Server-side camera groups (device groups), members mapped to the same TweakCamera objects.</summary>
+        public List<TweakGroup> Groups { get; } = new List<TweakGroup>();
+        /// <summary>What the tree actually shows: recorders or groups, after the name filter.</summary>
+        public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
+    }
+
+    /// <summary>A Milestone camera (device) group in the Tweak tree; may nest.</summary>
+    public class TweakGroup
+    {
+        public string Name { get; set; }
+        public ObservableCollection<object> Items { get; } = new ObservableCollection<object>();
+
+        public List<TweakCamera> CollectCameras()
+        {
+            var result = new List<TweakCamera>();
+            Collect(this, result);
+            return result;
+        }
+
+        private static void Collect(TweakGroup group, List<TweakCamera> result)
+        {
+            foreach (var item in group.Items)
+            {
+                if (item is TweakCamera camera && !result.Contains(camera))
+                    result.Add(camera);
+                else if (item is TweakGroup sub)
+                    Collect(sub, result);
+            }
+        }
     }
 
     /// <summary>Row of the stream-usage editor; maps display names to raw values on save.</summary>
@@ -176,6 +206,7 @@ namespace Mirenzu.Views
                 {
                     task.Update($"Reading {name}...", siteNodes.Count == 0 ? -1 : done++ * 100.0 / siteNodes.Count);
                     var site = new TweakSite { Name = name, Fqid = fqid };
+                    var camerasById = new Dictionary<Guid, TweakCamera>();
                     try
                     {
                         var management = new ManagementServer(fqid);
@@ -187,7 +218,7 @@ namespace Mirenzu.Views
                                 foreach (Camera camera in hardware.CameraFolder.Cameras)
                                 {
                                     Guid.TryParse(camera.Id, out var id);
-                                    rec.Cameras.Add(new TweakCamera
+                                    var cam = new TweakCamera
                                     {
                                         Name = camera.Name,
                                         HardwareName = hardware.Name,
@@ -195,11 +226,23 @@ namespace Mirenzu.Views
                                         Id = id,
                                         Config = camera,
                                         HardwareConfig = hardware
-                                    });
+                                    };
+                                    rec.Cameras.Add(cam);
+                                    if (id != Guid.Empty && !camerasById.ContainsKey(id))
+                                        camerasById[id] = cam;
                                 }
                             }
                             if (rec.Cameras.Count > 0)
                                 site.Recorders.Add(rec);
+                        }
+                        // premade device groups, mapped onto the same camera objects
+                        try
+                        {
+                            AddCameraGroups(management.CameraGroupFolder, site.Groups, camerasById, depth: 0);
+                        }
+                        catch (Exception ex)
+                        {
+                            App.Log($"Tweak camera groups for {name}: {ex.Message}");
                         }
                     }
                     catch (Exception ex)
@@ -215,6 +258,7 @@ namespace Mirenzu.Views
             _sites.Clear();
             foreach (var site in result)
                 _sites.Add(site);
+            RebuildTreeItems();
             int cameraCount = result.Sum(s => s.Recorders.Sum(r => r.Cameras.Count));
             _loadStatus.Text = $"{result.Count} site(s), {cameraCount} camera(s). Select a camera to edit.";
             task.Complete($"{result.Count} site(s), {cameraCount} camera(s)");
@@ -228,6 +272,115 @@ namespace Mirenzu.Views
                 FocusCamera(pending);
             }
         }
+
+        /// <summary>Recursively reads server-side device groups; members resolve against the
+        /// physical walk's TweakCamera objects so both tree modes edit the same instances.</summary>
+        private static void AddCameraGroups(CameraGroupFolder folder, ICollection<TweakGroup> target,
+            Dictionary<Guid, TweakCamera> camerasById, int depth)
+        {
+            if (depth > 6)
+                return;
+            foreach (CameraGroup group in folder.CameraGroups)
+            {
+                var node = new TweakGroup { Name = group.Name };
+                try
+                {
+                    var subGroups = new List<TweakGroup>();
+                    AddCameraGroups(group.CameraGroupFolder, subGroups, camerasById, depth + 1);
+                    foreach (var sub in subGroups)
+                        node.Items.Add(sub);
+                    foreach (Camera member in group.CameraFolder.Cameras)
+                        if (Guid.TryParse(member.Id, out var id) && camerasById.TryGetValue(id, out var cam))
+                            node.Items.Add(cam);
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"Camera group '{group.Name}': {ex.Message}");
+                }
+                target.Add(node); // empty groups stay visible - they exist on the server
+            }
+        }
+
+        #region Tree modes + filter
+
+        /// <summary>Rebuilds each site's visible tree from the view-by mode and name filter.</summary>
+        private void RebuildTreeItems()
+        {
+            bool byGroups = _viewByCombo.SelectedIndex == 1;
+            string filter = (_filterBox.Text ?? "").Trim();
+            foreach (var site in _sites)
+            {
+                site.Items.Clear();
+                if (byGroups)
+                {
+                    foreach (var group in site.Groups)
+                    {
+                        var filtered = FilterGroup(group, filter);
+                        if (filtered != null)
+                            site.Items.Add(filtered);
+                    }
+                    if (site.Groups.Count == 0)
+                        site.Items.Add(new TweakGroup { Name = "(no camera groups on this site)" });
+                }
+                else
+                {
+                    foreach (var recorder in site.Recorders)
+                    {
+                        if (filter.Length == 0)
+                        {
+                            site.Items.Add(recorder);
+                            continue;
+                        }
+                        var copy = new TweakRecorder { Name = recorder.Name };
+                        foreach (var cam in recorder.Cameras.Where(c => MatchesFilter(c, filter)))
+                            copy.Cameras.Add(cam);
+                        if (copy.Cameras.Count > 0)
+                            site.Items.Add(copy);
+                    }
+                }
+            }
+        }
+
+        private static bool MatchesFilter(TweakCamera camera, string filter) =>
+            filter.Length == 0 ||
+            camera.Name?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
+            camera.HardwareName?.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>Copy of a group containing only matches; null when filtering removed everything.</summary>
+        private static TweakGroup FilterGroup(TweakGroup group, string filter)
+        {
+            if (filter.Length == 0)
+                return group;
+            var copy = new TweakGroup { Name = group.Name };
+            foreach (var item in group.Items)
+            {
+                if (item is TweakGroup sub)
+                {
+                    var filtered = FilterGroup(sub, filter);
+                    if (filtered != null)
+                        copy.Items.Add(filtered);
+                }
+                else if (item is TweakCamera cam && MatchesFilter(cam, filter))
+                {
+                    copy.Items.Add(cam);
+                }
+            }
+            return copy.Items.Count > 0 ? copy : null;
+        }
+
+        private void ViewByChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_sites.Count > 0)
+                RebuildTreeItems();
+        }
+
+        private void FilterChanged(object sender, TextChangedEventArgs e)
+        {
+            if (_sites.Count > 0)
+                RebuildTreeItems();
+        }
+
+        #endregion
 
         private static void CollectSites(IEnumerable<ViewModels.SiteNodeViewModel> nodes, List<(string, FQID)> result)
         {
@@ -246,21 +399,31 @@ namespace Mirenzu.Views
             if (e.NewValue is TweakCamera cam)
                 LoadEditor(cam);
             else if (e.NewValue is TweakSite site)
-                ShowBulkPanel(site);
+                ShowBulkPanel(site, site.Name + " - bulk by model",
+                    site.Recorders.SelectMany(r => r.Cameras).ToList());
+            else if (e.NewValue is TweakGroup group)
+            {
+                var cameras = group.CollectCameras();
+                // owner by member site name: robust even for filtered tree copies
+                var owner = _sites.FirstOrDefault(s => s.Name == cameras.FirstOrDefault()?.SiteName)
+                            ?? _sites.FirstOrDefault();
+                if (owner != null && cameras.Count > 0)
+                    ShowBulkPanel(owner, $"Group '{group.Name}' - bulk by model", cameras);
+            }
         }
 
         #region Bulk by model
 
-        private void ShowBulkPanel(TweakSite site)
+        private void ShowBulkPanel(TweakSite site, string title, List<TweakCamera> cameras)
         {
             StopPreview();
             _editor.Visibility = Visibility.Collapsed;
             _editorPlaceholder.Visibility = Visibility.Collapsed;
             _bulkPanel.Visibility = Visibility.Visible;
-            _bulkTitle.Text = site.Name + " - bulk by model";
+            _bulkTitle.Text = title;
             _bulkStatus.Text = "";
-            _modelList.ItemsSource = site.Recorders
-                .SelectMany(r => r.Cameras)
+            _modelList.ItemsSource = cameras
+                .Distinct()
                 .GroupBy(c => string.IsNullOrWhiteSpace(c.HardwareConfig?.Model) ? "(unknown model)" : c.HardwareConfig.Model)
                 .OrderByDescending(g => g.Count())
                 .Select(g => new ModelGroup { Model = g.Key, Site = site, Cameras = g.ToList() })

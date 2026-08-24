@@ -167,7 +167,28 @@
                                 </Expander.Header>
                                 <StackPanel>
                                     <ListBox x:Name="_viewsList" DisplayMemberPath="Name" Margin="8,0"
-                                             MouseLeftButtonUp="ViewClicked"/>
+                                             MouseLeftButtonUp="ViewClicked">
+                                        <ListBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold"
+                                                                   Foreground="{StaticResource TextDimBrush}" Margin="2,6,0,2">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="Text" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ListBox.GroupStyle>
+                                    </ListBox>
                                     <TextBlock x:Name="_noViewsHint" Text="Save a layout from the Live tab"
                                                Style="{StaticResource DimText}" FontSize="11" Margin="18,2,12,0"/>
                                 </StackPanel>

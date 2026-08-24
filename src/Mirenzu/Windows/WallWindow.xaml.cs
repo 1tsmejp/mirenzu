@@ -72,7 +72,8 @@ namespace Mirenzu.Windows
             }
             if (!string.IsNullOrEmpty(state.ViewName))
             {
-                var layout = _workspace.ViewLayouts.FirstOrDefault(v => v.Name == state.ViewName);
+                var layout = _workspace.ViewLayouts.FirstOrDefault(v => v.DisplayPath == state.ViewName)
+                          ?? _workspace.ViewLayouts.FirstOrDefault(v => v.Name == state.ViewName);
                 if (layout != null)
                     LoadLayout(layout);
             }
@@ -169,7 +170,7 @@ namespace Mirenzu.Windows
         public void LoadLayout(ViewLayout layout)
         {
             _grid.ApplyLayout(layout);
-            _currentViewName = layout.Name;
+            _currentViewName = layout.DisplayPath;
             _currentXpViewPath = null;
             _suppressCombo = true;
             _viewCombo.SelectedItem = layout;
