@@ -12,6 +12,9 @@
                         <TextBlock Text="Sites" FontSize="15" FontWeight="SemiBold"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button Content="Add site" Style="{StaticResource AccentButton}" Padding="10,4" Click="AddSiteClicked"/>
+                            <Button Content="Edit selected" Margin="8,0,0,0" Padding="10,4" Click="EditSiteClicked"
+                                    ToolTip="Change address, credentials or options - also the way to fix a site that failed to connect"/>
+                            <Button Content="Retry selected" Margin="8,0,0,0" Padding="10,4" Click="RetrySiteClicked"/>
                             <Button Content="Remove selected" Margin="8,0,0,0" Padding="10,4" Click="RemoveSiteClicked"/>
                         </StackPanel>
                     </DockPanel>

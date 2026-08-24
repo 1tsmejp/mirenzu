@@ -75,14 +75,40 @@ namespace Mirenzu.Services
 
         public void RemoveSite(SiteNodeViewModel node)
         {
-            StopMonitoringTree(node);
-            Connections.Disconnect(node);
+            // must succeed even for sites that never connected (Item == null)
+            try { StopMonitoringTree(node); } catch (Exception ex) { App.Log("RemoveSite monitoring: " + ex.Message); }
+            try { Connections.Disconnect(node); } catch (Exception ex) { App.Log("RemoveSite disconnect: " + ex.Message); }
             Sites.Remove(node);
             if (node.Profile != null)
             {
                 Profiles.Remove(node.Profile);
                 ProfileStore.Save(Profiles);
             }
+        }
+
+        /// <summary>Drops and re-dials a site with its stored profile (fix-after-failure, credential refresh).</summary>
+        public async Task ReconnectSiteAsync(SiteNodeViewModel node)
+        {
+            var profile = node.Profile;
+            if (profile == null)
+                return;
+            try { StopMonitoringTree(node); } catch (Exception ex) { App.Log("Reconnect monitoring: " + ex.Message); }
+            try { Connections.Disconnect(node); } catch (Exception ex) { App.Log("Reconnect disconnect: " + ex.Message); }
+            int index = Sites.IndexOf(node);
+            Sites.Remove(node);
+            var fresh = await Connections.ConnectAsync(profile);
+            if (index >= 0 && index <= Sites.Count)
+                Sites.Insert(index, fresh);
+            else
+                Sites.Add(fresh);
+            OnSiteConnected(fresh);
+        }
+
+        /// <summary>Replaces a site's profile (edit dialog) and reconnects with the new settings.</summary>
+        public async Task ReplaceSiteAsync(SiteNodeViewModel node, SiteProfile newProfile)
+        {
+            RemoveSite(node);
+            await AddSiteAsync(newProfile);
         }
 
         private void OnSiteConnected(SiteNodeViewModel node)

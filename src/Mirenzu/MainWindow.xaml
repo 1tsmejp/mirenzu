@@ -41,15 +41,56 @@
                     <TextBlock x:Name="_wordmark" Text="MIRENZU" FontSize="16" FontWeight="Bold" Margin="9,0,0,0" VerticalAlignment="Center"/>
                 </StackPanel>
 
-                <!-- status pill -->
+                <!-- status pill (click: per-site status with retry / edit / remove) -->
                 <Border DockPanel.Dock="Right" x:Name="_pill" Background="{StaticResource ElevatedBrush}"
                         BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="15"
-                        VerticalAlignment="Center" Padding="12,6">
+                        VerticalAlignment="Center" Padding="12,6" Cursor="Hand"
+                        ToolTip="Site connection status - click for details and fixes"
+                        MouseLeftButtonUp="PillClicked">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse x:Name="_pillDot" Style="{StaticResource StatusDot}" Fill="{StaticResource TextDimBrush}" Margin="0,0,8,0"/>
                         <TextBlock x:Name="_pillText" Text="No sites connected" FontSize="12.5"/>
                     </StackPanel>
                 </Border>
+                <Popup x:Name="_sitesPopup" PlacementTarget="{Binding ElementName=_pill}" Placement="Bottom"
+                       StaysOpen="False" AllowsTransparency="True">
+                    <Border Background="{StaticResource ElevatedBrush}" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1" CornerRadius="8" Margin="0,4,0,0" Width="400" MaxHeight="420" Padding="8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <ItemsControl x:Name="_sitesStatusList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,7">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <Ellipse Style="{StaticResource StatusDot}" Width="8" Height="8"
+                                                                 Fill="{Binding StatusBrush}" Margin="0,0,8,0"/>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource RedBrush}"
+                                                               FontSize="11.5" Margin="16,2,0,0" TextWrapping="Wrap"
+                                                               Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
+                                                    <StackPanel Orientation="Horizontal" Margin="16,6,0,0">
+                                                        <Button Content="Retry" Padding="10,2" FontSize="11.5"
+                                                                Tag="{Binding}" Click="SiteRetryClicked"/>
+                                                        <Button Content="Edit..." Padding="10,2" FontSize="11.5" Margin="6,0,0,0"
+                                                                Tag="{Binding}" Click="SiteEditClicked"/>
+                                                        <Button Content="Remove" Padding="10,2" FontSize="11.5" Margin="6,0,0,0"
+                                                                Tag="{Binding}" Click="SiteRemoveClicked"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="_sitesPopupEmpty" Text="No sites configured - add one in Settings."
+                                           Style="{StaticResource DimText}" FontSize="11.5" Margin="6,7"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Popup>
 
                 <!-- tasks chip: live progress for long-running operations -->
                 <Border DockPanel.Dock="Right" x:Name="_tasksChip" Background="{StaticResource ElevatedBrush}"

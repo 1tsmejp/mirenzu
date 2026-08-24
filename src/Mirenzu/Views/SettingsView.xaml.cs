@@ -97,10 +97,43 @@ namespace Mirenzu.Views
 
         private void RemoveSiteClicked(object sender, RoutedEventArgs e)
         {
-            if (_sitesList.SelectedItem is SiteNodeViewModel node)
-                _workspace.RemoveSite(node);
-            else
+            if (!(_sitesList.SelectedItem is SiteNodeViewModel node))
+            {
                 MessageBox.Show(Window.GetWindow(this), "Select a site first.", "Remove site");
+                return;
+            }
+            try
+            {
+                _workspace.RemoveSite(node);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Remove site: " + ex);
+                MessageBox.Show(Window.GetWindow(this), "Remove failed: " + ex.Message, "Remove site");
+            }
+        }
+
+        private async void EditSiteClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_sitesList.SelectedItem is SiteNodeViewModel node) || node.Profile == null)
+            {
+                MessageBox.Show(Window.GetWindow(this),
+                    "Select a top-level site first (federated children follow their parent).", "Edit site");
+                return;
+            }
+            var dialog = new SiteAddWindow(_workspace.Connections, node.Profile) { Owner = Window.GetWindow(this) };
+            if (dialog.ShowDialog() == true)
+                await _workspace.ReplaceSiteAsync(node, dialog.Profile);
+        }
+
+        private async void RetrySiteClicked(object sender, RoutedEventArgs e)
+        {
+            if (!(_sitesList.SelectedItem is SiteNodeViewModel node) || node.Profile == null)
+            {
+                MessageBox.Show(Window.GetWindow(this), "Select a top-level site first.", "Retry site");
+                return;
+            }
+            await _workspace.ReconnectSiteAsync(node);
         }
 
         private void DeleteViewClicked(object sender, RoutedEventArgs e)

@@ -29,8 +29,10 @@ namespace Mirenzu.ViewModels
         public SiteStatus Status
         {
             get => _status;
-            set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusBrush)); }
+            set { _status = value; OnPropertyChanged(); OnPropertyChanged(nameof(StatusText)); OnPropertyChanged(nameof(StatusBrush)); OnPropertyChanged(nameof(HasError)); }
         }
+
+        public bool HasError => Status == SiteStatus.Failed;
 
         public string StatusMessage
         {

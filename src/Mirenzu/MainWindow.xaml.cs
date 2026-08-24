@@ -69,6 +69,9 @@ namespace Mirenzu
             SyncViewsHint();
 
             _workspace.Monitoring.Changed += UpdatePill;
+            _workspace.SiteConnected += n => UpdatePill();
+            _sitesStatusList.ItemsSource = _workspace.Sites;
+            _workspace.Sites.CollectionChanged += (s2, e2) => UpdatePill();
             UpdatePill();
 
             _tasksList.ItemsSource = _workspace.TaskCenter.Tasks;
@@ -565,11 +568,66 @@ namespace Mirenzu
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                // login failures outrank monitoring state: they need the user to act
+                int failed = _workspace.Sites.Count(s => s.Status == ViewModels.SiteStatus.Failed);
+                if (failed > 0)
+                {
+                    _pillText.Text = $"{failed} site(s) failed to connect - click to fix";
+                    _pillDot.Fill = HealthBrushes.Down;
+                    return;
+                }
                 var m = _workspace.Monitoring;
                 _pillText.Text = m.PillText;
                 _pillDot.Fill = HealthBrushes.For(m.PillLevel);
             }));
         }
+
+        #region Site status popup (pill)
+
+        private void PillClicked(object sender, MouseButtonEventArgs e)
+        {
+            _sitesPopupEmpty.Visibility = _workspace.Sites.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _sitesPopup.IsOpen = !_sitesPopup.IsOpen;
+        }
+
+        private async void SiteRetryClicked(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is ViewModels.SiteNodeViewModel node))
+                return;
+            _sitesPopup.IsOpen = false;
+            await _workspace.ReconnectSiteAsync(node);
+        }
+
+        private async void SiteEditClicked(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is ViewModels.SiteNodeViewModel node) || node.Profile == null)
+                return;
+            _sitesPopup.IsOpen = false;
+            var dialog = new Mirenzu.Windows.SiteAddWindow(_workspace.Connections, node.Profile) { Owner = this };
+            if (dialog.ShowDialog() == true)
+                await _workspace.ReplaceSiteAsync(node, dialog.Profile);
+        }
+
+        private void SiteRemoveClicked(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is ViewModels.SiteNodeViewModel node))
+                return;
+            _sitesPopup.IsOpen = false;
+            if (MessageBox.Show(this, $"Remove site '{node.Name}' from MIRENZU?", "Remove site",
+                    MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+            try
+            {
+                _workspace.RemoveSite(node);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Remove site: " + ex);
+                MessageBox.Show(this, "Remove failed: " + ex.Message, "Remove site");
+            }
+        }
+
+        #endregion
 
         #endregion
 

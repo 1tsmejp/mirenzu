@@ -18,6 +18,28 @@ namespace Mirenzu.Windows
             InitializeComponent();
         }
 
+        /// <summary>Edit mode: prefilled from an existing profile (used to fix a site
+        /// that failed to connect, or change credentials/options later).</summary>
+        public SiteAddWindow(SiteConnectionService connectionService, SiteProfile existing)
+            : this(connectionService)
+        {
+            Title = "Edit Site";
+            _addButton.Content = "Save";
+            _addressBox.Text = existing.Address ?? "";
+            _authBasic.IsChecked = existing.AuthType == SiteAuthType.Basic;
+            _authCurrent.IsChecked = existing.AuthType == SiteAuthType.CurrentUser;
+            _authWindows.IsChecked = existing.AuthType == SiteAuthType.Negotiate;
+            if (existing.AuthType != SiteAuthType.CurrentUser)
+            {
+                _usernameBox.Text = existing.Username ?? "";
+                _passwordBox.Password = ProfileStore.UnprotectPassword(existing.ProtectedPasswordBase64) ?? "";
+            }
+            _childSdk.IsChecked = existing.ChildMode == ChildSiteMode.SdkLoaded;
+            _childApp.IsChecked = existing.ChildMode == ChildSiteMode.AppLoaded;
+            _childNone.IsChecked = existing.ChildMode == ChildSiteMode.None;
+            _secureOnlyCheck.IsChecked = existing.IsSecure;
+        }
+
         private void AuthChanged(object sender, RoutedEventArgs e)
         {
             if (_usernameBox == null)
