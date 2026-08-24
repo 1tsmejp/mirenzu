@@ -270,6 +270,7 @@ namespace Mirenzu.Services
         private List<object> LoadUserScopedViews(AppTask task, string siteName)
         {
             var roots = new List<object>();
+            _xmlShapeLogs = 0;
             try
             {
                 var groups = Configuration.Instance.GetViewGroups();
@@ -327,7 +328,10 @@ namespace Mirenzu.Services
                 else if (element.LocalName.Equals("ViewGroup", StringComparison.OrdinalIgnoreCase) ||
                          element.LocalName.Equals("Group", StringComparison.OrdinalIgnoreCase))
                 {
-                    var sub = new ViewModels.XpViewGroupViewModel { Name = XmlNameOf(element) ?? "Group" };
+                    var name = XmlNameOf(element);
+                    if (name == null && _xmlShapeLogs++ < 4)
+                        App.Log("View XML: unnamed group " + XmlShapeOf(element));
+                    var sub = new ViewModels.XpViewGroupViewModel { Name = name ?? "Group" };
                     ParseXpViewXml(element, sub, siteName, depth + 1);
                     if (sub.Items.Count > 0)
                         target.Items.Add(sub);
@@ -339,11 +343,16 @@ namespace Mirenzu.Services
             }
         }
 
+        private int _xmlShapeLogs;
+
         private ViewModels.XpViewViewModel MakeXpView(System.Xml.XmlElement viewElement, string siteName)
         {
+            var name = XmlNameOf(viewElement);
+            if (name == null && _xmlShapeLogs++ < 4)
+                App.Log("View XML: unnamed view " + XmlShapeOf(viewElement));
             var vm = new ViewModels.XpViewViewModel
             {
-                Name = XmlNameOf(viewElement) ?? "View",
+                Name = name ?? "View",
                 SiteName = siteName
             };
             var itemElements = new List<System.Xml.XmlElement>();
@@ -383,18 +392,36 @@ namespace Mirenzu.Services
             }
         }
 
+        private static readonly string[] XmlNameKeys = { "DisplayName", "Name", "Title", "Caption" };
+
+        /// <summary>Display name of a view/group element. Smart Client XML typically uses a
+        /// DisplayName attribute, but attribute names and casing vary by version, so every
+        /// name-ish attribute is tried case-insensitively before falling back to child elements.</summary>
         private static string XmlNameOf(System.Xml.XmlElement element)
         {
-            var attr = element.GetAttribute("Name");
-            if (!string.IsNullOrWhiteSpace(attr))
-                return attr;
-            foreach (System.Xml.XmlNode child in element.ChildNodes)
-                if (child is System.Xml.XmlElement ce &&
-                    (ce.LocalName.Equals("Name", StringComparison.OrdinalIgnoreCase) ||
-                     ce.LocalName.Equals("DisplayName", StringComparison.OrdinalIgnoreCase)) &&
-                    !string.IsNullOrWhiteSpace(ce.InnerText))
-                    return ce.InnerText.Trim();
+            foreach (var key in XmlNameKeys)
+                foreach (System.Xml.XmlAttribute attribute in element.Attributes)
+                    if (attribute.LocalName.Equals(key, StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(attribute.Value))
+                        return attribute.Value.Trim();
+            foreach (var key in XmlNameKeys)
+                foreach (System.Xml.XmlNode child in element.ChildNodes)
+                    if (child is System.Xml.XmlElement ce &&
+                        ce.LocalName.Equals(key, StringComparison.OrdinalIgnoreCase) &&
+                        !string.IsNullOrWhiteSpace(ce.InnerText))
+                        return ce.InnerText.Trim();
             return null;
+        }
+
+        /// <summary>One-line schema fingerprint for app.log so naming issues are diagnosable
+        /// from a real site without shipping the whole (potentially large) XML.</summary>
+        private static string XmlShapeOf(System.Xml.XmlElement element)
+        {
+            var attrs = string.Join(",", element.Attributes.Cast<System.Xml.XmlAttribute>()
+                .Select(a => a.LocalName).Take(8));
+            var children = string.Join(",", element.ChildNodes.OfType<System.Xml.XmlElement>()
+                .Select(c => c.LocalName).Distinct().Take(8));
+            return $"<{element.LocalName} attrs=[{attrs}] children=[{children}]>";
         }
 
         /// <summary>Fallback: Config API ViewGroupFolder walk (needs configuration read access).</summary>

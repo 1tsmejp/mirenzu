@@ -1,0 +1,105 @@
+<UserControl x:Class="Mirenzu.Views.AdminView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Background="{StaticResource BgBrush}">
+        <!-- top bar: site + module state -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Site" Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="_siteCombo" Width="220"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="_moduleStatus" Style="{StaticResource DimText}" VerticalAlignment="Center"
+                               Text="Checking MilestonePSTools..."/>
+                    <Button x:Name="_installButton" Content="Install module" Padding="10,4" Margin="10,0,0,0"
+                            Visibility="Collapsed" Click="InstallClicked"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- console -->
+        <Border DockPanel.Dock="Bottom" x:Name="_consolePanel" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Visibility="Collapsed" MaxHeight="150">
+            <ScrollViewer x:Name="_consoleScroll" VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="_console" FontFamily="Consolas" FontSize="11" Margin="10,6"
+                           Foreground="{StaticResource TextDimBrush}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- action cards -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14,12">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Users &amp; roles" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Basic-user and role membership management via MilestonePSTools."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <Button Content="Load roles &amp; members" Padding="10,5" HorizontalAlignment="Stretch"
+                                    Click="LoadRolesClicked"/>
+                            <Button Content="Load basic users" Padding="10,5" Margin="0,6,0,0" HorizontalAlignment="Stretch"
+                                    Click="LoadUsersClicked"/>
+                            <Separator Margin="0,10"/>
+                            <Button Content="New basic user..." Style="{StaticResource AccentButton}" Padding="10,5"
+                                    HorizontalAlignment="Stretch" Click="NewUserClicked"/>
+                            <Button Content="Remove basic user..." Padding="10,5" Margin="0,6,0,0"
+                                    HorizontalAlignment="Stretch" Click="RemoveUserClicked"/>
+                            <Button Content="Add role member..." Padding="10,5" Margin="0,6,0,0"
+                                    HorizontalAlignment="Stretch" Click="AddRoleMemberClicked"/>
+                            <Button Content="Remove role member..." Padding="10,5" Margin="0,6,0,0"
+                                    HorizontalAlignment="Stretch" Click="RemoveRoleMemberClicked"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Adaptive streaming" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Flips every Adaptive attribute on every Smart Client profile. Load the audit first to see what this server exposes."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <Button Content="Load client-profile audit" Padding="10,5" HorizontalAlignment="Stretch"
+                                    Click="LoadProfilesClicked"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <ComboBox x:Name="_adaptiveCombo" Width="100">
+                                    <ComboBoxItem Content="Enable" IsSelected="True"/>
+                                    <ComboBoxItem Content="Disable"/>
+                                </ComboBox>
+                                <Button Content="Apply to all profiles" Style="{StaticResource AccentButton}"
+                                        Padding="10,4" Margin="8,0,0,0" Click="AdaptiveApplyClicked"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Maintenance" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Exports hardware, roles, view groups, rules, client profiles, basic users and the full camera report to a timestamped folder."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <Button Content="Export VMS configuration..." Style="{StaticResource AccentButton}"
+                                    Padding="10,5" HorizontalAlignment="Stretch" Click="ExportConfigClicked"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- result grid -->
+            <DockPanel Grid.Column="1" Margin="0,12,14,12">
+                <TextBlock DockPanel.Dock="Top" x:Name="_status" Style="{StaticResource DimText}" FontSize="12"
+                           Margin="2,0,0,8" TextWrapping="Wrap"
+                           Text="Pick a site, then load roles, users or the client-profile audit - results appear here."/>
+                <DataGrid x:Name="_grid" AutoGenerateColumns="True" IsReadOnly="True"
+                          Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
+                          RowBackground="{StaticResource PanelBrush}" AlternatingRowBackground="{StaticResource BgBrush}"
+                          BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                          HorizontalGridLinesBrush="{StaticResource LineBrush}" VerticalGridLinesBrush="{StaticResource LineBrush}"
+                          HeadersVisibility="Column" CanUserAddRows="False"/>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

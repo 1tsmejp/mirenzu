@@ -101,19 +101,51 @@ namespace Mirenzu.Views
         public void Initialize(Workspace workspace)
         {
             _workspace = workspace;
+            _adminView.Initialize(workspace);
         }
 
         public void OnShown()
         {
+            if (_tabAdmin.IsChecked == true)
+            {
+                _adminView.OnShown();
+                return;
+            }
             if (!_loaded && !_loading)
                 _ = LoadAsync();
             else if (_current != null)
                 StartPreview(_current); // resume the preview stopped when the tab was hidden
         }
 
+        /// <summary>Switches between the camera editor and the Administration panel.</summary>
+        private void SectionTabClicked(object sender, RoutedEventArgs e)
+        {
+            bool admin = ReferenceEquals(sender, _tabAdmin) && _tabAdmin.IsChecked == true;
+            _tabAdmin.IsChecked = admin;
+            _tabCameras.IsChecked = !admin;
+            _camerasPanel.Visibility = admin ? Visibility.Collapsed : Visibility.Visible;
+            _adminView.Visibility = admin ? Visibility.Visible : Visibility.Collapsed;
+            if (admin)
+            {
+                StopPreview(); // no live stream while the camera editor is hidden
+                _adminView.OnShown();
+            }
+            else
+            {
+                OnShown();
+            }
+        }
+
         /// <summary>Jump straight to a camera's editor (e.g. from the Monitor tab).</summary>
         public void FocusCamera(Guid cameraId)
         {
+            if (_tabAdmin.IsChecked == true)
+            {
+                _tabAdmin.IsChecked = false;
+                _tabCameras.IsChecked = true;
+                _camerasPanel.Visibility = Visibility.Visible;
+                _adminView.Visibility = Visibility.Collapsed;
+            }
             var cam = _sites.SelectMany(s => s.Recorders).SelectMany(r => r.Cameras)
                             .FirstOrDefault(c => c.Id == cameraId);
             if (cam != null)

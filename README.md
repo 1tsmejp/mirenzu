@@ -53,14 +53,15 @@ one camera tree, one search index, and one video wall.
 - **Bulk by model**: group a site's cameras by device model, create matching
   Milestone camera groups, and push *any* single-camera setting — recording,
   driver stream settings, stream usage — to every camera of a model in one action
+- **Administration panel** (Tweak > Administration): roles & members, basic-user
+  create/remove, role membership add/remove, adaptive-streaming toggle across
+  Smart Client profiles, client-profile audit, and one-click export of the whole
+  VMS configuration — all with listings in a sortable grid
 
 ### Reports
 - Built-in [MilestonePSTools](https://www.milestonepstools.com/) integration:
   one-click per-user module install/check, camera / storage / stream / role /
   basic-user / client-profile reports rendered in a sortable grid with CSV export
-- **Admin tools**: export the whole VMS configuration to a folder, create basic
-  users, add/remove role members, and flip adaptive streaming on every Smart
-  Client profile
 
 ### Everywhere
 - `Ctrl+K` command palette: fuzzy-search every camera, device group, saved view
