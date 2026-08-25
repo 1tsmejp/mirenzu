@@ -60,6 +60,7 @@ namespace Mirenzu.Controls
             {
                 var tile = new CameraTileControl
                 {
+                    Permissions = workspace.Permissions,
                     SiteNameResolver = ResolveSiteName,
                     IsFavorite = id => _workspace.IsFavorite(id),
                     ToggleFavorite = item => _workspace.ToggleFavorite(item),
@@ -80,6 +81,13 @@ namespace Mirenzu.Controls
             }
             _workspace.Monitoring.CameraStateChanged += OnCameraHealthChanged;
             _workspace.SiteConnected += OnSiteConnected;
+            // permissions land async after login (worker thread) - re-trim every tile
+            _workspace.Permissions.Changed += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                foreach (var tile in _tiles)
+                    tile.RefreshPermissions();
+                UpdatePtzPanel();
+            }));
             Apply();
         }
 

@@ -37,8 +37,16 @@ namespace Mirenzu.Views
             _siteCombo.ItemsSource = _workspace.Profiles.Select(p => p.Address).ToList();
             if (_siteCombo.SelectedIndex < 0 && _siteCombo.Items.Count > 0)
                 _siteCombo.SelectedIndex = 0;
+            _watermarkPolicy.IsChecked = _workspace.Settings.PlaybackWatermark;
             if (!_moduleChecked)
                 _ = CheckModuleAsync();
+        }
+
+        private void WatermarkPolicyChanged(object sender, RoutedEventArgs e)
+        {
+            if (_workspace == null)
+                return; // fired during InitializeComponent
+            _workspace.SetPlaybackWatermark(_watermarkPolicy.IsChecked == true);
         }
 
         private void AppendConsole(string line)

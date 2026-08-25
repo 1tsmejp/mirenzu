@@ -42,6 +42,12 @@ namespace Mirenzu.Windows
             _toBox.Text = defaultEndUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
             _folderBox.Text = ExportService.DefaultFolder(workspace);
             _watermarkCheck.IsChecked = workspace.Settings.PlaybackWatermark;
+            if (workspace.Settings.PlaybackWatermark)
+            {
+                // station policy (Tweak > Administration): the watermark cannot be opted out of
+                _watermarkCheck.IsEnabled = false;
+                _watermarkCheck.ToolTip = "Enforced by your administrator (Tweak > Administration > Viewing station).";
+            }
         }
 
         private void FormatChanged(object sender, SelectionChangedEventArgs e)

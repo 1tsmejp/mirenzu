@@ -119,12 +119,16 @@ admins understand why a user reports "no Playback tab".
 
 ## Phasing
 
-1. **Phase 1 — service + tab gating**: PermissionService with the
-   `GetConfiguration` fetch and Config API probe; hide Playback / Reports /
-   Tweak / Administration tabs accordingly. Low risk, immediately delivers
-   "non-admins never see Tweak/Reports".
-2. **Phase 2 — per-camera trimming**: tile hover buttons (replay, playback,
-   bookmark, PTZ), export dialog camera list, playback-bar bookmark button.
+1. **Phase 1 — service + tab gating** *(shipped in v2.12)*: PermissionService
+   with the `GetConfiguration` fetch and Config API probe; hide Playback /
+   Reports / Tweak / Administration tabs accordingly. Low risk, immediately
+   delivers "non-admins never see Tweak/Reports".
+2. **Phase 2 — per-camera trimming** *(shipped in v2.13)*: tile hover buttons
+   (replay, open-in-playback, bookmark, PTZ — including the in-video mouse PTZ
+   and the PTZ side panel), export dialog camera list + toolbar button,
+   playback-bar bookmark button. Flags come from the same login-time
+   `ConfigurationInfo` (`Recorders[].Cameras[].CameraSecurity`), so no extra
+   server calls.
 3. **Phase 3 — polish**: permission viewer in Administration ("what can this
    login do per site"), padlock badges, `StrictPermissions` setting.
 

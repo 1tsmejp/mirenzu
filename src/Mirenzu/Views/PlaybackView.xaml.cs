@@ -30,7 +30,10 @@ namespace Mirenzu.Views
             _playbackBar.Attach(workspace.Playback);
             _playbackBar.SetDefaultWindowHours(workspace.Settings.PlaybackDefaultWindowHours);
             _playbackBar.BookmarkRequested += (s, e) => _grid.SelectedTile?.CreateBookmarkInteractive();
-            _watermarkToggle.IsChecked = workspace.Settings.PlaybackWatermark;
+            // the watermark is an admin policy (Tweak > Administration > Viewing station),
+            // not a user toggle - just apply it and follow policy changes
+            workspace.WatermarkPolicyChanged += () => Dispatcher.BeginInvoke(new System.Action(ApplyWatermark));
+            workspace.Permissions.Changed += () => Dispatcher.BeginInvoke(new System.Action(SyncSequenceCamera));
             ApplyWatermark();
         }
 
@@ -55,15 +58,6 @@ namespace Mirenzu.Views
                 on ? System.Environment.MachineName + "  ·  " + System.DateTime.Now.ToString("g") : null);
         }
 
-        private void WatermarkToggled(object sender, RoutedEventArgs e)
-        {
-            if (_workspace == null)
-                return; // fired during InitializeComponent
-            _workspace.Settings.PlaybackWatermark = _watermarkToggle.IsChecked == true;
-            _workspace.SaveSettings();
-            ApplyWatermark();
-        }
-
         private void ExportClicked(object sender, RoutedEventArgs e)
         {
             var cameras = new System.Collections.Generic.List<VideoOS.Platform.Item>();
@@ -73,6 +67,13 @@ namespace Mirenzu.Views
             if (cameras.Count == 0)
             {
                 MessageBox.Show(Window.GetWindow(this), "Put at least one camera on the playback wall first.", "Export");
+                return;
+            }
+            cameras = cameras.Where(c => _workspace.Permissions.CanExport(c)).ToList();
+            if (cameras.Count == 0)
+            {
+                MessageBox.Show(Window.GetWindow(this),
+                    "Your role does not allow exporting from any camera on this wall.", "Export");
                 return;
             }
             var cursor = _workspace.Playback.LastTimeUtc ?? System.DateTime.UtcNow;
@@ -109,7 +110,14 @@ namespace Mirenzu.Views
 
         private void SyncSequenceCamera()
         {
-            _playbackBar.SetSequenceCamera(_grid.SelectedTile?.Camera);
+            var camera = _grid.SelectedTile?.Camera;
+            _playbackBar.SetSequenceCamera(camera);
+            // per-camera trims: bar bookmark follows the selected camera, the export
+            // button hides only when the wall has cameras and none may be exported
+            _playbackBar.SetBookmarkAllowed(camera == null || _workspace.Permissions.CanBookmark(camera));
+            var assigned = _grid.AssignedCameras();
+            _exportButton.Visibility = assigned.Count == 0 || assigned.Any(c => _workspace.Permissions.CanExport(c))
+                ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>Video-wall mode: hide the toolbar and transport bar, grid only.</summary>

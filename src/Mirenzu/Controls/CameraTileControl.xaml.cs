@@ -46,8 +46,14 @@ namespace Mirenzu.Controls
 
         private bool _ptzForced;
         /// <summary>PTZ controls active: auto-detected, or forced on via the tile toggle
-        /// (some drivers don't report the PTZ property).</summary>
-        public bool PtzEnabled => Camera != null && (_ptzForced || IsPtzCamera);
+        /// (some drivers don't report the PTZ property) - never against the role's PTZ right.</summary>
+        public bool PtzEnabled => Camera != null && (_ptzForced || IsPtzCamera) && CanPtz(Camera);
+
+        /// <summary>Per-camera permission trims (null = everything allowed).</summary>
+        public PermissionService Permissions { get; set; }
+
+        private bool CanPtz(Item camera) => Permissions == null || Permissions.CanPtz(camera);
+        private bool CanPlayback(Item camera) => Permissions == null || Permissions.CanPlayback(camera);
 
         public Func<Item, string> SiteNameResolver { get; set; }
         public Func<Guid, bool> IsFavorite { get; set; }
@@ -273,9 +279,10 @@ namespace Mirenzu.Controls
                 _viewer.EnableVisibleHeader = false;
                 _viewer.EnableDigitalZoom = false;
                 // Milestone's native in-video PTZ (click to steer, embedded handling)
-                bool ptz = _ptzForced ||
-                           (item.Properties.ContainsKey("PTZ") &&
-                            string.Compare(item.Properties["PTZ"], "Yes", true) == 0);
+                bool ptz = (_ptzForced ||
+                            (item.Properties.ContainsKey("PTZ") &&
+                             string.Compare(item.Properties["PTZ"], "Yes", true) == 0)) &&
+                           CanPtz(item);
                 _viewer.EnableMouseControlledPtz = ptz;
                 _viewer.EnableMousePtzEmbeddedHandler = ptz;
                 _viewer.StreamId = _adaptiveStreaming ? Guid.Empty : _streamOverride;
@@ -345,6 +352,34 @@ namespace Mirenzu.Controls
             bool fav = IsFavorite?.Invoke(item.FQID.ObjectId) == true;
             _starButton.Content = fav ? "" : "";
             _starButton.Foreground = fav ? (Brush)FindResource("AmberBrush") : Brushes.White;
+
+            // access-based enumeration: hover actions the role cannot use on THIS camera disappear
+            bool live = _playbackControllerFqid == null;
+            bool review = live && CanPlayback(item); // instant replay / open-in-playback are playback under the hood
+            _replayButton.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
+            _openPlaybackButton.Visibility = review ? Visibility.Visible : Visibility.Collapsed;
+            _bookmarkButton.Visibility = Permissions == null || Permissions.CanBookmark(item)
+                ? Visibility.Visible : Visibility.Collapsed;
+            _ptzButton.Visibility = CanPtz(item) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>Re-trims the permission-gated controls (permissions load async after
+        /// login; the grid calls this when they arrive).</summary>
+        public void RefreshPermissions()
+        {
+            if (Camera == null)
+                return;
+            UpdateOverlays();
+            if (_viewer != null)
+            {
+                bool ptz = PtzEnabled;
+                try
+                {
+                    _viewer.EnableMouseControlledPtz = ptz;
+                    _viewer.EnableMousePtzEmbeddedHandler = ptz;
+                }
+                catch (Exception ex) { App.Log("PTZ permission refresh: " + ex.Message); }
+            }
         }
 
         private void AdvanceCarousel(int step)

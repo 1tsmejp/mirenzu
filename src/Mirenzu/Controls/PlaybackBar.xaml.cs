@@ -99,6 +99,12 @@ namespace Mirenzu.Controls
         /// <summary>Bookmark hook filled by PlaybackView (needs the selected tile's camera).</summary>
         public event EventHandler BookmarkRequested;
 
+        /// <summary>Trims the bookmark button when the selected camera's role lacks BookmarkAdd.</summary>
+        public void SetBookmarkAllowed(bool allowed)
+        {
+            _bookmarkButton.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void BookmarkClicked(object sender, RoutedEventArgs e)
         {
             BookmarkRequested?.Invoke(this, EventArgs.Empty);

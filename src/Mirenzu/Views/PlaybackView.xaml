@@ -10,10 +10,7 @@
                 <ToggleButton x:Name="_g1" Content="1&#215;1" Click="GridPresetClicked" Tag="1,1" Margin="0,0,4,0" Padding="8,4" IsChecked="True"/>
                 <ToggleButton x:Name="_g2" Content="2&#215;2" Click="GridPresetClicked" Tag="2,2" Margin="0,0,4,0" Padding="8,4"/>
                 <ToggleButton x:Name="_g3" Content="3&#215;3" Click="GridPresetClicked" Tag="3,3" Margin="0,0,4,0" Padding="8,4"/>
-                <ToggleButton x:Name="_watermarkToggle" Content="Watermark" Margin="16,0,0,0" Padding="8,4"
-                              ToolTip="Overlay the reviewing user's name on playback video"
-                              Checked="WatermarkToggled" Unchecked="WatermarkToggled"/>
-                <Button Content="Export..." Style="{StaticResource AccentButton}" Margin="8,0,0,0" Padding="10,4"
+                <Button x:Name="_exportButton" Content="Export..." Style="{StaticResource AccentButton}" Margin="16,0,0,0" Padding="10,4"
                         ToolTip="Export recorded video from the cameras on this wall" Click="ExportClicked"/>
                 <TextBlock Text="Timeline bands show recordings for the selected tile"
                            Style="{StaticResource DimText}" VerticalAlignment="Center" Margin="16,0,0,0" FontSize="11"/>

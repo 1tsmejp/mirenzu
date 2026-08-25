@@ -76,13 +76,25 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>
                             <TextBlock Text="Maintenance" FontSize="14" FontWeight="SemiBold"/>
                             <TextBlock Text="Exports hardware, roles, view groups, rules, client profiles, basic users and the full camera report to a timestamped folder."
                                        Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
                             <Button Content="Export VMS configuration..." Style="{StaticResource AccentButton}"
                                     Padding="10,5" HorizontalAlignment="Stretch" Click="ExportConfigClicked"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Viewing station" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Policies for THIS MIRENZU installation. Only administrators see this panel, so users of this station cannot change them."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="0,2,0,10" TextWrapping="Wrap"/>
+                            <CheckBox x:Name="_watermarkPolicy" Content="Watermark playback with the reviewing user"
+                                      Checked="WatermarkPolicyChanged" Unchecked="WatermarkPolicyChanged"/>
+                            <TextBlock Text="Overlays the logged-in user, machine and time on every playback tile, and locks the watermark burn-in on AVI exports."
+                                       Style="{StaticResource DimText}" FontSize="11" Margin="22,3,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

@@ -739,6 +739,19 @@ namespace Mirenzu.Services
             Monitoring.IncludeMotion = Settings.ShowMotionInActivity;
         }
 
+        /// <summary>Raised when an admin flips the station watermark policy
+        /// (Tweak > Administration > Viewing station).</summary>
+        public event Action WatermarkPolicyChanged;
+
+        public void SetPlaybackWatermark(bool on)
+        {
+            if (Settings.PlaybackWatermark == on)
+                return;
+            Settings.PlaybackWatermark = on;
+            SaveSettings();
+            WatermarkPolicyChanged?.Invoke();
+        }
+
         public void Shutdown()
         {
             Monitoring?.Shutdown();

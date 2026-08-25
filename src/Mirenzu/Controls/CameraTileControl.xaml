@@ -149,7 +149,7 @@
                             ToolTip="Toggle PTZ controls for this camera" Click="PtzToggleClicked"/>
                     <Button x:Name="_streamButton" Style="{StaticResource TileBarButton}" Content="&#xE93E;"
                             ToolTip="Select stream" Click="StreamMenuClicked"/>
-                    <Button Style="{StaticResource TileBarButton}" Content="&#xE8A4;"
+                    <Button x:Name="_bookmarkButton" Style="{StaticResource TileBarButton}" Content="&#xE8A4;"
                             ToolTip="Add bookmark at current time" Click="BookmarkClicked"/>
                     <Button Style="{StaticResource TileBarButton}" Content="&#xE895;"
                             ToolTip="Replace camera" Click="PickCameraClicked"/>
