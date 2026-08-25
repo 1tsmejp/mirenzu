@@ -308,9 +308,10 @@
                                 </StackPanel>
                             </Expander>
 
-                            <Expander IsExpanded="False">
+                            <Expander IsExpanded="False" Expanded="XpViewsExpanded">
                                 <Expander.Header>
-                                    <TextBlock Text="XPROTECT VIEWS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                    <TextBlock Text="XPROTECT VIEWS" Style="{StaticResource SectionHeader}" Margin="0"
+                                               ToolTip="Expanding re-syncs the server-side views (progress shows in the tasks chip)"/>
                                 </Expander.Header>
                                 <TreeView x:Name="_xpViewsTree" Margin="8,0,8,4"
                                           MouseDoubleClick="XpViewsDoubleClick"

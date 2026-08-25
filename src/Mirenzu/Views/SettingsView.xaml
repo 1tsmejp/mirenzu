@@ -16,6 +16,19 @@
                                     ToolTip="Change address, credentials or options - also the way to fix a site that failed to connect"/>
                             <Button Content="Retry selected" Margin="8,0,0,0" Padding="10,4" Click="RetrySiteClicked"/>
                             <Button Content="Remove selected" Margin="8,0,0,0" Padding="10,4" Click="RemoveSiteClicked"/>
+                            <Button x:Name="_refreshMenuButton" Content="Refresh..." Margin="8,0,0,0" Padding="10,4"
+                                    ToolTip="Re-sync cached site data without restarting - progress shows in the tasks chip"
+                                    Click="RefreshMenuClicked">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Everything" Click="RefreshAllClicked"/>
+                                        <Separator/>
+                                        <MenuItem Header="XProtect views" Click="RefreshXpViewsClicked"/>
+                                        <MenuItem Header="Camera tree (Live &amp; Tweak)" Click="RefreshCamerasClicked"/>
+                                        <MenuItem Header="Monitoring caches" Click="RefreshMonitoringClicked"/>
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </StackPanel>
                     </DockPanel>
                     <ListBox x:Name="_sitesList" Margin="0,10,0,0" MaxHeight="220">

@@ -497,6 +497,15 @@ namespace Mirenzu
             }
         }
 
+        /// <summary>Expanding the sidebar section re-syncs the server-side views on demand
+        /// (federated view groups often aren't ready during the startup sweeps);
+        /// the sync's progress shows in the tasks chip, re-triggers no-op while one runs.</summary>
+        private void XpViewsExpanded(object sender, RoutedEventArgs e)
+        {
+            if (_workspace != null)
+                _ = _workspace.LoadXProtectViewsAsync();
+        }
+
         private void XpViewsDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (_xpViewsTree.SelectedItem is ViewModels.XpViewViewModel view)

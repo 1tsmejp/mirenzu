@@ -322,28 +322,48 @@ namespace Mirenzu.Services
         /// the first that resolves as a camera wins at load time, so schema
         /// differences between XProtect versions don't break us.
         /// </summary>
+        private int _xpViewsLoading;
+
         public async System.Threading.Tasks.Task LoadXProtectViewsAsync()
         {
             var sites = new List<(string Name, FQID Fqid)>();
             CollectConnectedSites(Sites, sites);
             if (sites.Count == 0)
                 return;
-            var task = TaskCenter.Start("Load XProtect views");
-            var result = await System.Threading.Tasks.Task.Run(() =>
+            // one sync at a time - re-triggers (expander clicks, the settle timer)
+            // just leave the already-running task visible in the task center
+            if (System.Threading.Interlocked.CompareExchange(ref _xpViewsLoading, 1, 0) != 0)
+                return;
+            var task = TaskCenter.Start("Sync XProtect views");
+            try
             {
-                var roots = LoadUserScopedViews(task, sites.Count > 0 ? sites[0].Name : "XProtect");
-                if (CountXpViews(roots) == 0)
+                var result = await System.Threading.Tasks.Task.Run(() =>
                 {
-                    App.Log("XProtect views: user-scoped fetch returned none, falling back to Config API walk");
-                    roots = LoadConfigWalkViews(task, sites);
-                }
-                return roots;
-            });
-            XpViewTree.Clear();
-            foreach (var root in result)
-                XpViewTree.Add(root);
-            int viewCount = CountXpViews(result);
-            task.Complete($"{viewCount} view(s) found");
+                    var roots = LoadUserScopedViews(task, sites.Count > 0 ? sites[0].Name : "XProtect");
+                    if (CountXpViews(roots) == 0)
+                    {
+                        App.Log("XProtect views: user-scoped fetch returned none, falling back to Config API walk");
+                        roots = LoadConfigWalkViews(task, sites);
+                    }
+                    return roots;
+                });
+                XpViewTree.Clear();
+                foreach (var root in result)
+                    XpViewTree.Add(root);
+                int viewCount = CountXpViews(result);
+                task.Complete(viewCount > 0
+                    ? $"{viewCount} view(s) found"
+                    : "No views returned - check the role's Smart Client view rights, or re-expand to retry");
+            }
+            catch (Exception ex)
+            {
+                App.Log("XProtect views sync: " + ex);
+                task.Fail(ex.Message);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _xpViewsLoading, 0);
+            }
         }
 
         /// <summary>Permission-filtered view groups via the server command channel (what Smart Client uses).</summary>
@@ -747,6 +767,41 @@ namespace Mirenzu.Services
         {
             _settingsStore.Save(Settings);
             Monitoring.IncludeMotion = Settings.ShowMotionInActivity;
+        }
+
+        /// <summary>Settings-triggered re-sync of the camera tree (Live sidebar, pickers,
+        /// Tweak), tracked in the task center. Must run on the UI thread - it mutates
+        /// the bound site tree.</summary>
+        public void RefreshCameraTreeTracked()
+        {
+            var task = TaskCenter.Start("Refresh camera tree");
+            try
+            {
+                RefreshCameraTree();
+                task.Complete("Camera tree refreshed");
+            }
+            catch (Exception ex)
+            {
+                App.Log("Camera tree refresh: " + ex.Message);
+                task.Fail(ex.Message);
+            }
+        }
+
+        /// <summary>Settings-triggered rebuild of the monitoring item caches plus a fresh
+        /// state snapshot request per site, tracked in the task center.</summary>
+        public void RefreshMonitoringTracked()
+        {
+            var task = TaskCenter.Start("Refresh monitoring");
+            try
+            {
+                Monitoring.RefreshAllCaches();
+                task.Complete("Caches rebuilt, state snapshots requested");
+            }
+            catch (Exception ex)
+            {
+                App.Log("Monitoring refresh: " + ex.Message);
+                task.Fail(ex.Message);
+            }
         }
 
         /// <summary>Raised when an admin flips the station watermark policy

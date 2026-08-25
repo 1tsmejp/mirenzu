@@ -165,6 +165,25 @@ namespace Mirenzu.Views
             await _workspace.ReconnectSiteAsync(node);
         }
 
+        /// <summary>The Refresh... button opens its own menu (each entry runs as a
+        /// task center task, so progress shows in the tasks chip).</summary>
+        private void RefreshMenuClicked(object sender, RoutedEventArgs e)
+        {
+            _refreshMenuButton.ContextMenu.PlacementTarget = _refreshMenuButton;
+            _refreshMenuButton.ContextMenu.IsOpen = true;
+        }
+
+        private void RefreshAllClicked(object sender, RoutedEventArgs e)
+        {
+            _workspace.RefreshCameraTreeTracked();
+            _workspace.RefreshMonitoringTracked();
+            _ = _workspace.LoadXProtectViewsAsync();
+        }
+
+        private void RefreshXpViewsClicked(object sender, RoutedEventArgs e) => _ = _workspace.LoadXProtectViewsAsync();
+        private void RefreshCamerasClicked(object sender, RoutedEventArgs e) => _workspace.RefreshCameraTreeTracked();
+        private void RefreshMonitoringClicked(object sender, RoutedEventArgs e) => _workspace.RefreshMonitoringTracked();
+
         private void DeleteViewClicked(object sender, RoutedEventArgs e)
         {
             if (_viewsList.SelectedItem is ViewLayout layout)
