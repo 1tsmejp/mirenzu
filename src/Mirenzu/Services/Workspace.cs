@@ -55,11 +55,18 @@ namespace Mirenzu.Services
 
         public async Task ConnectSavedAsync()
         {
-            foreach (var profile in Profiles.ToList())
+            // every saved site appears immediately as "(connecting...)" - logins run
+            // sequentially and LoadSiteItem can block a long time on a dead address,
+            // so without placeholders later sites look missing during startup
+            var pending = Profiles.ToList()
+                .Select(profile => (profile, placeholder: NewConnectingNode(profile)))
+                .ToList();
+            foreach (var entry in pending)
+                Sites.Add(entry.placeholder);
+            foreach (var entry in pending)
             {
-                var node = await Connections.ConnectAsync(profile);
-                Sites.Add(node);
-                OnSiteConnected(node);
+                var node = await Connections.ConnectAsync(entry.profile);
+                SwapInConnectedNode(entry.placeholder, node);
             }
         }
 
@@ -67,10 +74,38 @@ namespace Mirenzu.Services
         {
             Profiles.Add(profile);
             ProfileStore.Save(Profiles);
+            // show the attempt instantly - the SDK login below can block for a long
+            // network timeout on a wrong address, and until it returns the site
+            // would otherwise be in no list at all
+            var placeholder = NewConnectingNode(profile);
+            Sites.Add(placeholder);
             var node = await Connections.ConnectAsync(profile);
-            Sites.Add(node);
-            OnSiteConnected(node);
+            SwapInConnectedNode(placeholder, node);
             return node;
+        }
+
+        private static SiteNodeViewModel NewConnectingNode(SiteProfile profile) =>
+            new SiteNodeViewModel
+            {
+                Name = profile.Address,
+                Profile = profile,
+                Status = ViewModels.SiteStatus.Connecting
+            };
+
+        private void SwapInConnectedNode(SiteNodeViewModel placeholder, SiteNodeViewModel node)
+        {
+            int index = Sites.IndexOf(placeholder);
+            if (index >= 0)
+            {
+                Sites[index] = node;
+                OnSiteConnected(node);
+            }
+            else
+            {
+                // the user removed the site while it was still connecting - undo the login
+                try { Connections.Disconnect(node); }
+                catch (Exception ex) { App.Log("Disconnect abandoned site: " + ex.Message); }
+            }
         }
 
         public void RemoveSite(SiteNodeViewModel node)
@@ -95,13 +130,15 @@ namespace Mirenzu.Services
             try { StopMonitoringTree(node); } catch (Exception ex) { App.Log("Reconnect monitoring: " + ex.Message); }
             try { Connections.Disconnect(node); } catch (Exception ex) { App.Log("Reconnect disconnect: " + ex.Message); }
             int index = Sites.IndexOf(node);
-            Sites.Remove(node);
-            var fresh = await Connections.ConnectAsync(profile);
-            if (index >= 0 && index <= Sites.Count)
-                Sites.Insert(index, fresh);
+            // keep the row visible (and its list position) as "(connecting...)" for the
+            // whole re-dial instead of vanishing until the SDK login returns
+            var placeholder = NewConnectingNode(profile);
+            if (index >= 0)
+                Sites[index] = placeholder;
             else
-                Sites.Add(fresh);
-            OnSiteConnected(fresh);
+                Sites.Add(placeholder);
+            var fresh = await Connections.ConnectAsync(profile);
+            SwapInConnectedNode(placeholder, fresh);
         }
 
         /// <summary>Replaces a site's profile (edit dialog) and reconnects with the new settings.</summary>

@@ -120,8 +120,17 @@ namespace Mirenzu.Views
         private async void AddSiteClicked(object sender, RoutedEventArgs e)
         {
             var dialog = new SiteAddWindow(_workspace.Connections) { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
+            if (dialog.ShowDialog() != true)
+                return;
+            try
+            {
                 await _workspace.AddSiteAsync(dialog.Profile);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Add site: " + ex);
+                MessageBox.Show(Window.GetWindow(this), "Add failed: " + ex.Message, "Add site");
+            }
         }
 
         private void RemoveSiteClicked(object sender, RoutedEventArgs e)
@@ -151,8 +160,17 @@ namespace Mirenzu.Views
                 return;
             }
             var dialog = new SiteAddWindow(_workspace.Connections, node.Profile) { Owner = Window.GetWindow(this) };
-            if (dialog.ShowDialog() == true)
+            if (dialog.ShowDialog() != true)
+                return;
+            try
+            {
                 await _workspace.ReplaceSiteAsync(node, dialog.Profile);
+            }
+            catch (Exception ex)
+            {
+                App.Log("Edit site: " + ex);
+                MessageBox.Show(Window.GetWindow(this), "Save failed: " + ex.Message, "Edit site");
+            }
         }
 
         private async void RetrySiteClicked(object sender, RoutedEventArgs e)
