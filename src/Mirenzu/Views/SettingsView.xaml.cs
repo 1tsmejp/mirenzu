@@ -14,6 +14,7 @@ namespace Mirenzu.Views
     {
         private Workspace _workspace;
         private bool _loading;
+        private string _activeTheme; // the theme actually rendered (chosen at startup)
 
         public SettingsView()
         {
@@ -39,7 +40,8 @@ namespace Mirenzu.Views
             _motionCheck.IsChecked = workspace.Settings.ShowMotionInActivity;
             _fullscreenCheck.IsChecked = workspace.Settings.LaunchFullscreen;
             _diagnosticsCheck.IsChecked = workspace.Settings.DiagnosticsOverlay;
-            SelectByTag(_themeCombo, workspace.Settings.ThemeName ?? "Dark");
+            _activeTheme = workspace.Settings.ThemeName ?? "Dark";
+            SelectByTag(_themeCombo, _activeTheme);
             SelectByTag(_hwDecodeCombo, workspace.Settings.HardwareDecoding ?? "Auto");
             _brandTitleBox.Text = workspace.Settings.BrandTitle ?? "";
             _brandLogoBox.Text = workspace.Settings.BrandLogoPath ?? "";
@@ -83,10 +85,37 @@ namespace Mirenzu.Views
             App.ApplyHardwareDecoding(_workspace.Settings.HardwareDecoding);
             (Window.GetWindow(this) as MainWindow)?.ApplyDiagnosticsOverlay();
             (Window.GetWindow(this) as MainWindow)?.ApplyBranding();
+            // theme only takes effect at startup - offer the restart while it differs
+            _restartButton.Visibility = (_workspace.Settings.ThemeName ?? "Dark") != _activeTheme
+                ? Visibility.Visible : Visibility.Collapsed;
             SettingsApplied?.Invoke(this, EventArgs.Empty);
         }
 
         public event EventHandler SettingsApplied;
+
+        private void RestartClicked(object sender, RoutedEventArgs e)
+        {
+            string exe;
+            try
+            {
+                exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+            }
+            catch (Exception ex)
+            {
+                App.Log("Restart: " + ex.Message);
+                return;
+            }
+            if (string.IsNullOrEmpty(exe))
+                return;
+            // relaunch only after the normal close path has run (walls captured,
+            // workspace shut down, servers removed in App.OnExit)
+            Application.Current.Exit += (s, args) =>
+            {
+                try { System.Diagnostics.Process.Start(exe); }
+                catch (Exception ex) { App.Log("Restart relaunch: " + ex.Message); }
+            };
+            Window.GetWindow(this)?.Close();
+        }
 
         private async void AddSiteClicked(object sender, RoutedEventArgs e)
         {

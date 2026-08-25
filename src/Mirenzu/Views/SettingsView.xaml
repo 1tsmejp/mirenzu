@@ -90,13 +90,19 @@
                             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Text="Theme (applies after restart)" VerticalAlignment="Center" Margin="0,0,0,8"/>
-                        <ComboBox x:Name="_themeCombo" Grid.Column="1" Width="180" HorizontalAlignment="Left" Margin="0,0,0,8"
-                                  SelectionChanged="SettingChanged">
-                            <ComboBoxItem Content="MIRENZU Dark" Tag="Dark"/>
-                            <ComboBoxItem Content="Light" Tag="Light"/>
-                            <ComboBoxItem Content="Emerald Dark" Tag="Emerald"/>
-                            <ComboBoxItem Content="Crimson Dark" Tag="Crimson"/>
-                        </ComboBox>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <ComboBox x:Name="_themeCombo" Width="180"
+                                      SelectionChanged="SettingChanged">
+                                <ComboBoxItem Content="MIRENZU Dark" Tag="Dark"/>
+                                <ComboBoxItem Content="Light" Tag="Light"/>
+                                <ComboBoxItem Content="Emerald Dark" Tag="Emerald"/>
+                                <ComboBoxItem Content="Crimson Dark" Tag="Crimson"/>
+                            </ComboBox>
+                            <Button x:Name="_restartButton" Content="Restart now" Style="{StaticResource AccentButton}"
+                                    Padding="10,3" Margin="8,0,0,0" Visibility="Collapsed"
+                                    ToolTip="Restart MIRENZU to apply the new theme (walls and views are saved first)"
+                                    Click="RestartClicked"/>
+                        </StackPanel>
                         <TextBlock Text="Custom app title" Grid.Row="1" VerticalAlignment="Center" Margin="0,0,0,8"/>
                         <TextBox x:Name="_brandTitleBox" Grid.Row="1" Grid.Column="1" Width="240" HorizontalAlignment="Left"
                                  Margin="0,0,0,8" LostFocus="SettingChanged" ToolTip="Shown in the top-left instead of MIRENZU; blank = default"/>
