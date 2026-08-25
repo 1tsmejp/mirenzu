@@ -571,11 +571,59 @@ namespace Mirenzu
         {
             if (!(_viewsList.SelectedItem is ViewLayout layout) || string.IsNullOrEmpty(layout.Group))
                 return;
+            DeleteGroupWithConfirm(layout.Group);
+        }
+
+        private void DeleteGroupWithConfirm(string group)
+        {
             int count = _workspace.ViewLayouts.Count(v =>
-                string.Equals(v.Group, layout.Group, StringComparison.OrdinalIgnoreCase));
-            if (MessageBox.Show(this, $"Delete group '{layout.Group}' and its {count} view(s)?",
+                string.Equals(v.Group, group, StringComparison.OrdinalIgnoreCase));
+            if (MessageBox.Show(this, $"Delete group '{group}' and its {count} view(s)?",
                     "Delete group", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                _workspace.DeleteLayoutGroup(layout.Group);
+                _workspace.DeleteLayoutGroup(group);
+        }
+
+        /// <summary>Bulk deletes on the VIEWS header are an admin affordance
+        /// (same Config API gate as Tweak/Administration).</summary>
+        private void ViewsHeaderMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+        {
+            if (!_workspace.Permissions.AnyConfigApi || _workspace.ViewLayouts.Count == 0)
+            {
+                e.Handled = true;
+                return;
+            }
+            _viewsMenuDeleteAll.Header = $"Delete all {_workspace.ViewLayouts.Count} view(s)...";
+        }
+
+        private void ViewsDeleteAllClicked(object sender, RoutedEventArgs e)
+        {
+            int count = _workspace.ViewLayouts.Count;
+            if (count == 0)
+                return;
+            if (MessageBox.Show(this,
+                    $"Delete ALL {count} saved view(s), including every group? This cannot be undone.",
+                    "Delete all views", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                _workspace.DeleteAllLayouts();
+        }
+
+        /// <summary>The group headers' DataContext is the ListCollectionView group;
+        /// its Name is the group string.</summary>
+        private static string GroupNameFromHeader(object element) =>
+            ((element as FrameworkElement)?.DataContext as System.Windows.Data.CollectionViewGroup)?.Name as string;
+
+        private void GroupHeaderMenuOpening(object sender, System.Windows.Controls.ContextMenuEventArgs e)
+        {
+            if (string.IsNullOrEmpty(GroupNameFromHeader(sender)) || !_workspace.Permissions.AnyConfigApi)
+                e.Handled = true;
+        }
+
+        private void GroupHeaderDeleteClicked(object sender, RoutedEventArgs e)
+        {
+            var target = ((sender as System.Windows.Controls.MenuItem)?.Parent
+                as System.Windows.Controls.ContextMenu)?.PlacementTarget;
+            var group = GroupNameFromHeader(target);
+            if (!string.IsNullOrEmpty(group))
+                DeleteGroupWithConfirm(group);
         }
 
         #endregion

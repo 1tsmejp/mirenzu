@@ -204,7 +204,16 @@
                         <StackPanel x:Name="_sections">
                             <Expander>
                                 <Expander.Header>
-                                    <TextBlock Text="VIEWS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                    <!-- transparent background so right-click works on the whole header,
+                                         not just the text glyphs -->
+                                    <TextBlock Text="VIEWS" Style="{StaticResource SectionHeader}" Margin="0"
+                                               Background="Transparent" ContextMenuOpening="ViewsHeaderMenuOpening">
+                                        <TextBlock.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem x:Name="_viewsMenuDeleteAll" Click="ViewsDeleteAllClicked"/>
+                                            </ContextMenu>
+                                        </TextBlock.ContextMenu>
+                                    </TextBlock>
                                 </Expander.Header>
                                 <StackPanel>
                                     <ListBox x:Name="_viewsList" DisplayMemberPath="Name" Margin="8,0"
@@ -226,7 +235,15 @@
                                                 <GroupStyle.HeaderTemplate>
                                                     <DataTemplate>
                                                         <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource TextDimBrush}" Margin="2,6,0,2">
+                                                                   Foreground="{StaticResource TextDimBrush}" Margin="2,6,0,2"
+                                                                   Background="Transparent"
+                                                                   ContextMenuOpening="GroupHeaderMenuOpening">
+                                                            <TextBlock.ContextMenu>
+                                                                <ContextMenu>
+                                                                    <MenuItem Click="GroupHeaderDeleteClicked"
+                                                                              Header="Delete group and all views inside..."/>
+                                                                </ContextMenu>
+                                                            </TextBlock.ContextMenu>
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
                                                                     <Style.Triggers>

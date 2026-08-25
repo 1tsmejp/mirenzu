@@ -265,6 +265,16 @@ namespace Mirenzu.Services
             SaveLayout(layout);
         }
 
+        /// <summary>Wipes every saved view (and with them every group); returns how many were removed.</summary>
+        public int DeleteAllLayouts()
+        {
+            int count = ViewLayouts.Count;
+            ViewLayouts.Clear();
+            if (count > 0)
+                _layoutStore.Save(ViewLayouts.ToList());
+            return count;
+        }
+
         /// <summary>Deletes every view in a group; returns how many were removed.</summary>
         public int DeleteLayoutGroup(string group)
         {
