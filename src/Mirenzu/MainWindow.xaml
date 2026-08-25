@@ -232,30 +232,74 @@
                                         </ListBox.ContextMenu>
                                         <ListBox.GroupStyle>
                                             <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold"
-                                                                   Foreground="{StaticResource TextDimBrush}" Margin="2,6,0,2"
-                                                                   Background="Transparent"
-                                                                   ContextMenuOpening="GroupHeaderMenuOpening">
-                                                            <TextBlock.ContextMenu>
-                                                                <ContextMenu>
-                                                                    <MenuItem Click="GroupHeaderDeleteClicked"
-                                                                              Header="Delete group and all views inside..."/>
-                                                                </ContextMenu>
-                                                            </TextBlock.ContextMenu>
-                                                            <TextBlock.Style>
-                                                                <Style TargetType="TextBlock">
-                                                                    <Style.Triggers>
-                                                                        <Trigger Property="Text" Value="">
-                                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                <!-- collapsible groups, collapsed by default (imported XProtect
+                                                     groups arrive folded); ungrouped views stay always listed -->
+                                                <GroupStyle.ContainerStyle>
+                                                    <Style TargetType="GroupItem">
+                                                        <Setter Property="Template">
+                                                            <Setter.Value>
+                                                                <ControlTemplate TargetType="GroupItem">
+                                                                    <StackPanel>
+                                                                        <ToggleButton x:Name="_groupHeader" IsChecked="False" Cursor="Hand"
+                                                                                      ContextMenuOpening="GroupHeaderMenuOpening">
+                                                                            <ToggleButton.ContextMenu>
+                                                                                <ContextMenu>
+                                                                                    <MenuItem Click="GroupHeaderDeleteClicked"
+                                                                                              Header="Delete group and all views inside..."/>
+                                                                                </ContextMenu>
+                                                                            </ToggleButton.ContextMenu>
+                                                                            <ToggleButton.Template>
+                                                                                <ControlTemplate TargetType="ToggleButton">
+                                                                                    <Border Background="Transparent" Padding="2,6,0,2">
+                                                                                        <StackPanel Orientation="Horizontal">
+                                                                                            <TextBlock x:Name="chevron" Text="&#xE76C;"
+                                                                                                       FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                                                                                       Foreground="{StaticResource TextDimBrush}"
+                                                                                                       VerticalAlignment="Center" Margin="0,1,6,0"
+                                                                                                       RenderTransformOrigin="0.5,0.5">
+                                                                                                <TextBlock.RenderTransform>
+                                                                                                    <RotateTransform Angle="0"/>
+                                                                                                </TextBlock.RenderTransform>
+                                                                                            </TextBlock>
+                                                                                            <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold"
+                                                                                                       Foreground="{StaticResource TextDimBrush}"/>
+                                                                                            <TextBlock Text="{Binding ItemCount, StringFormat=' ({0})'}"
+                                                                                                       FontSize="10.5" Foreground="{StaticResource TextDimBrush}"/>
+                                                                                        </StackPanel>
+                                                                                    </Border>
+                                                                                    <ControlTemplate.Triggers>
+                                                                                        <Trigger Property="IsChecked" Value="True">
+                                                                                            <Setter TargetName="chevron" Property="RenderTransform">
+                                                                                                <Setter.Value>
+                                                                                                    <RotateTransform Angle="90"/>
+                                                                                                </Setter.Value>
+                                                                                            </Setter>
+                                                                                        </Trigger>
+                                                                                    </ControlTemplate.Triggers>
+                                                                                </ControlTemplate>
+                                                                            </ToggleButton.Template>
+                                                                        </ToggleButton>
+                                                                        <ItemsPresenter x:Name="_items" Visibility="Collapsed"/>
+                                                                    </StackPanel>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger SourceName="_groupHeader" Property="IsChecked" Value="True">
+                                                                            <Setter TargetName="_items" Property="Visibility" Value="Visible"/>
                                                                         </Trigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </TextBlock.Style>
-                                                        </TextBlock>
-                                                    </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
+                                                                        <!-- the ungrouped pseudo-group has a null/empty name: no header, items shown -->
+                                                                        <DataTrigger Binding="{Binding Name}" Value="{x:Null}">
+                                                                            <Setter TargetName="_groupHeader" Property="Visibility" Value="Collapsed"/>
+                                                                            <Setter TargetName="_items" Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Name}" Value="">
+                                                                            <Setter TargetName="_groupHeader" Property="Visibility" Value="Collapsed"/>
+                                                                            <Setter TargetName="_items" Property="Visibility" Value="Visible"/>
+                                                                        </DataTrigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Setter.Value>
+                                                        </Setter>
+                                                    </Style>
+                                                </GroupStyle.ContainerStyle>
                                             </GroupStyle>
                                         </ListBox.GroupStyle>
                                     </ListBox>
